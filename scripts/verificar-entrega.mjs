@@ -9,9 +9,11 @@
  * no rutas completas, así que buscar 'dist/agent/loop.js' como texto falla
  * aunque el fichero esté. Lo fiable es comparar los BYTES de cada fichero.
  */
-import { readFileSync, readdirSync, statSync, existsSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
+import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 
 const RAIZ = process.cwd();
 const ASAR = 'release/win-unpacked/resources/app.asar';
@@ -56,11 +58,52 @@ function estaDesempaquetado(ruta) {
   });
 }
 
+/*
+ * dist/ tiene que ser la compilación de src/, no una foto vieja.
+ * Se compila a un directorio temporal y se comparan los .js byte a byte.
+ * Sin esto, editar src/ sin ejecutar `tsc` seguía dando «el asar lleva el
+ * código de hoy»: comparaba paquete contra disco, no disco contra fuente.
+ */
+try {
+  const temporal = mkdtempSync(join(tmpdir(), 'opengravity-tsc-'));
+  try {
+    execFileSync(
+      process.execPath,
+      [join(RAIZ, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.json', '--outDir', temporal],
+      { cwd: RAIZ, stdio: 'pipe' },
+    );
+    const compilados = recorrer(temporal).filter((f) => f.endsWith('.js'));
+    const desfasados = [];
+    for (const f of compilados) {
+      const rel = relative(temporal, f);
+      const enDist = join('dist', rel);
+      if (!existsSync(enDist) || !readFileSync(enDist).equals(readFileSync(f))) desfasados.push(rel);
+    }
+    if (desfasados.length === 0) {
+      apuntar(bien, `dist/ coincide con la compilación de src/ (${compilados.length} .js)`);
+    } else {
+      apuntar(
+        problemas,
+        `dist/ no corresponde a src/: ${desfasados.slice(0, 5).join(', ')}` +
+          (desfasados.length > 5 ? '…' : '') +
+          '. Ejecuta npm run build.',
+      );
+    }
+  } finally {
+    rmSync(temporal, { recursive: true, force: true });
+  }
+} catch (error) {
+  apuntar(
+    problemas,
+    'no se pudo compilar src/ para comparar con dist/: ' +
+      (error instanceof Error ? error.message : String(error)),
+  );
+}
+
 if (!existsSync(ASAR)) {
   apuntar(problemas, 'no existe ' + ASAR + ': no hay paquete que comprobar');
 } else {
   const asar = readFileSync(ASAR);
-
   // Lo que debe ir dentro, según package.json -> build.files.
   const candidatos = [];
   for (const carpeta of ['electron', 'dist', 'renderer', 'assets']) {
@@ -101,6 +144,33 @@ if (!existsSync(ASAR)) {
         faltan.slice(0, 8).join(', ') +
         (faltan.length > 8 ? '…' : ''),
     );
+  }
+
+  // La licencia MIT tiene que viajar con el binario: el aviso de copyright es
+  // parte de la condición de redistribución, no un fichero decorativo.
+  if (!existsSync('LICENSE')) {
+    apuntar(problemas, 'falta LICENSE en el árbol');
+  } else if (!asar.includes(readFileSync('LICENSE'))) {
+    apuntar(problemas, 'el asar no incluye LICENSE (MIT): la copia distribuida no lleva el aviso');
+  } else {
+    apuntar(bien, 'el asar incluye LICENSE (MIT)');
+  }
+
+  // Los asarUnpack se cargan desde app.asar.unpacked: si faltan o difieren,
+  // el binario arranca pero falla justo en la función que los usa.
+  for (const entrada of paquete.build?.asarUnpack ?? []) {
+    const rel = String(entrada).replace(/\\/g, '/');
+    const enDisco = join(RAIZ, rel);
+    const empaquetado = join('release/win-unpacked/resources/app.asar.unpacked', rel);
+    if (!existsSync(enDisco)) {
+      apuntar(avisos, `asarUnpack declara ${rel} pero no existe en el árbol`);
+    } else if (!existsSync(empaquetado)) {
+      apuntar(problemas, `falta en app.asar.unpacked: ${rel}`);
+    } else if (!readFileSync(enDisco).equals(readFileSync(empaquetado))) {
+      apuntar(problemas, `app.asar.unpacked difiere del disco: ${rel}`);
+    } else {
+      apuntar(bien, `desempaquetado correcto: ${rel}`);
+    }
   }
 
   // Los ejecutables tienen que ser posteriores al asar que envuelven.

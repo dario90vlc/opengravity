@@ -52,6 +52,7 @@
       "output": "release"
     },
     "files": [
+      "LICENSE",
       "electron/**/*",
       "dist/**/*",
       "renderer/**/*",
