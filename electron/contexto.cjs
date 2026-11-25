@@ -131,12 +131,20 @@ function ventanaDeModelo({ providerId = '', modelId = '', reportada } = {}) {
 /**
  * Tope de caracteres del historial para el modelo activo.
  *
- * @param {object} opciones Las mismas que `ventanaDeModelo`.
+ * Es la única fórmula: el bucle, el CLI y las pruebas llaman aquí. Se descuenta
+ * el prompt de sistema y las definiciones de herramienta, que también viajan en
+ * la petición; sin eso, un modelo de 8k recibía un presupuesto que no cabía ni
+ * con el historial vacío. El suelo evita presupuestos absurdos en modelos
+ * diminutos.
+ *
+ * @param {object} opciones Las mismas que `ventanaDeModelo`, más `overheadChars`.
  * @returns {number} Caracteres, siempre entero y positivo.
  */
-function presupuestoDeContexto(opciones = {}) {
+function presupuestoDeContexto({ overheadChars = 0, ...opciones } = {}) {
   const tokens = ventanaDeModelo(opciones);
-  return Math.floor(tokens * CARACTERES_POR_TOKEN * MARGEN_RESPUESTA);
+  const overhead = Math.max(0, Number(overheadChars) || 0);
+  const disponibles = Math.floor(tokens * CARACTERES_POR_TOKEN * MARGEN_RESPUESTA) - overhead;
+  return Math.max(2_000, disponibles);
 }
 
 /**

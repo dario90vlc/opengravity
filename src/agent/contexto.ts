@@ -23,6 +23,7 @@ interface ModuloContexto {
     providerId?: string;
     modelId?: string;
     reportada?: number;
+    overheadChars?: number;
   }): number;
   ventanaDeOllama(payload: unknown): number | null;
   capacidadesDeOllama(payload: unknown): { tools: boolean; vision: boolean } | null;

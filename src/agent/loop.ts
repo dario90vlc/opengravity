@@ -19,7 +19,7 @@ import type {
   ToolCall,
 } from '../providers/types.js';
 import type { ToolContext } from '../tools/types.js';
-import { ventanaDeModelo } from './contexto.js';
+import { presupuestoDeContexto } from './contexto.js';
 import type { ToolRegistry } from '../tools/registry.js';
 
 /**
@@ -801,9 +801,17 @@ function presupuestoPorDefecto(options: {
   contextWindow?: number;
   overheadChars?: number;
 }): number {
-  const tokens = options.contextWindow ?? ventanaDeModelo(options);
-  const disponibles = Math.floor(tokens * 4 * 0.85) - (options.overheadChars ?? 0);
-  return Math.max(2_000, disponibles);
+  /*
+   * Una sola fórmula para app y CLI: la de `electron/contexto.cjs`. Antes había
+   * dos (85 % en el bucle y 75 % en el módulo), y la del módulo solo la usaban
+   * las pruebas: daban verde sobre un presupuesto que el producto no aplicaba.
+   */
+  return presupuestoDeContexto({
+    providerId: options.providerId ?? '',
+    modelId: options.modelId ?? '',
+    ...(options.contextWindow !== undefined ? { reportada: options.contextWindow } : {}),
+    overheadChars: options.overheadChars ?? 0,
+  });
 }
 
 /** Tiempo máximo por defecto de una herramienta antes de darla por colgada. */
@@ -1019,12 +1027,50 @@ function fitContext(messages: Message[], budget: number): Message[] {
       used -= antes - pesoDeMensaje(message);
     }
 
+    /*
+     * Los bloques de pensamiento también viajan y también pesan. Antes se
+     * contaban pero no se recortaban: un bloque grande era inmune al recorte y
+     * el turno seguía por encima del presupuesto.
+     */
+    if (message.thinkingBlocks && message.thinkingBlocks.length > 0) {
+      const antes = pesoDeMensaje(message);
+      message.thinkingBlocks = message.thinkingBlocks.map((bloque) => ({
+        ...bloque,
+        thinking:
+          bloque.thinking.length > 300
+            ? `${bloque.thinking.slice(0, 300)}\n[recortado por contexto]`
+            : bloque.thinking,
+      }));
+      used -= antes - pesoDeMensaje(message);
+    }
+
     if (message.content.length <= 300) continue;
 
     const keep = 300;
     const rest = message.content.length - keep;
     message.content = `${message.content.slice(0, keep)}\n[recortado por contexto: ${rest} caracteres]`;
     used -= rest;
+  }
+
+  /*
+   * Último recurso si aun así no cabe: recortar lo más antiguo que quede y
+   * soltar los bloques de pensamiento y los argumentos. No se borran mensajes:
+   * un `tool_result` sin su `tool_call` hace que el proveedor rechace el turno
+   * entero, y eso es peor que perder detalle.
+   */
+  for (let i = 0; i < out.length && used > budget; i += 1) {
+    const message = out[i];
+    if (!message || (message.role !== 'tool' && message.role !== 'assistant')) continue;
+
+    const antes = pesoDeMensaje(message);
+    if (message.thinkingBlocks && message.thinkingBlocks.length > 0) message.thinkingBlocks = [];
+    if (message.content.length > 120) {
+      message.content = `${message.content.slice(0, 120)}\n[recortado por contexto]`;
+    }
+    if (message.toolCalls && message.toolCalls.length > 0) {
+      message.toolCalls = message.toolCalls.map((call) => ({ ...call, arguments: {} }));
+    }
+    used -= antes - pesoDeMensaje(message);
   }
 
   return out;
