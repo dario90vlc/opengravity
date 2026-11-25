@@ -23,6 +23,7 @@ import {
   coerceArguments,
   ensureOk,
   fetchWithRetry,
+  garantizarStream,
   readNDJSON,
   tryParseJSON,
   textoDeDelta,
@@ -118,6 +119,7 @@ export class OllamaProvider implements ModelProvider {
       ...(signal ? { signal } : {}),
     }, this.id, { signal, retries: 3 });
     await ensureOk(response, this.id);
+    garantizarStream(response, this.id, 'ndjson');
 
     if (!response.body) {
       throw new ProviderError(this.id, undefined, 'respuesta sin cuerpo');

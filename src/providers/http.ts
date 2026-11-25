@@ -135,6 +135,39 @@ export function tryParseJSON(text: string): unknown {
 }
 
 /**
+ * Exige que una respuesta 2xx sea de verdad un stream antes de leerla.
+ *
+ * Hay proxies y gateways que ignoran `stream: true` y devuelven un JSON
+ * completo con 200. Sin esta comprobación, `readSSE` no encontraba eventos,
+ * el adaptador emitía `done` sin texto y el turno se persistía vacío: un fallo
+ * silencioso que parece «el modelo no respondió». Si el content-type dice JSON,
+ * es mejor decirlo con el cuerpo delante.
+ *
+ * No se exige el positivo (`text/event-stream`) porque varias pasarelas sirven
+ * SSE como `text/plain` y funcionan; solo se rechaza lo que demuestra que no
+ * hay stream.
+ */
+export function garantizarStream(
+  response: Response,
+  providerId: string,
+  formato: 'sse' | 'ndjson' = 'sse',
+): void {
+  const tipo = (response.headers.get('content-type') ?? '').toLowerCase();
+  if (tipo.length === 0) return;
+  if (formato === 'sse' && tipo.includes('text/event-stream')) return;
+  if (formato === 'ndjson' && (tipo.includes('ndjson') || tipo.includes('jsonl'))) return;
+
+  if (tipo.includes('application/json') || tipo.includes('text/html')) {
+    throw new ProviderError(
+      providerId,
+      response.status,
+      `la respuesta no es un stream (content-type: ${tipo}). ` +
+        'Revisa el endpoint: el servidor o un proxy puede estar ignorando `stream`.',
+    );
+  }
+}
+
+/**
  * Convierte los argumentos de una herramienta a objeto.
  * Algunos modelos devuelven string JSON en lugar de objeto.
  */

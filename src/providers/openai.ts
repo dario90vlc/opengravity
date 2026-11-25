@@ -24,6 +24,7 @@ import {
   coerceArguments,
   ensureOk,
   fetchWithRetry,
+  garantizarStream,
   readSSE,
   textoDeDelta,
   tryParseJSON,
@@ -173,6 +174,7 @@ export class OpenAIProvider implements ModelProvider {
       );
     }
     await ensureOk(response, this.id);
+    garantizarStream(response, this.id, 'sse');
 
     if (!response.body) {
       throw new ProviderError(this.id, undefined, 'respuesta sin cuerpo');

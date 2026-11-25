@@ -27,6 +27,7 @@ import {
   coerceArguments,
   ensureOk,
   fetchWithRetry,
+  garantizarStream,
   readSSE,
   tryParseJSON,
   textoDeDelta,
@@ -157,6 +158,7 @@ export class GeminiProvider implements ModelProvider {
       ...(signal ? { signal } : {}),
     }, this.id, { signal, retries: 3 });
     await ensureOk(response, this.id);
+    garantizarStream(response, this.id, 'sse');
 
     if (!response.body) {
       throw new ProviderError(this.id, undefined, 'respuesta sin cuerpo');

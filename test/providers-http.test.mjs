@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSSE } from '../dist/providers/http.js';
+import { readSSE, garantizarStream } from '../dist/providers/http.js';
 
 test('readSSE cancela el cuerpo al recibir [DONE]', async () => {
   const encoder = new TextEncoder();
@@ -37,4 +37,29 @@ test('readSSE acepta eventos separados por CRLF', async () => {
   for await (const evento of readSSE(body, 'test')) eventos.push(evento);
 
   assert.deepEqual(eventos, ['{"a":1}', '{"a":2}']);
+});
+
+test('garantizarStream rechaza un 200 que devuelve JSON en vez de stream', () => {
+  const respuesta = new Response('{"error":"sin stream"}', {
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  });
+  assert.throws(() => garantizarStream(respuesta, 'openai'), /no es un stream/);
+});
+
+test('garantizarStream acepta SSE y text/plain, y no exige el positivo', async () => {
+  for (const tipo of ['text/event-stream', 'text/plain']) {
+    const respuesta = new Response('data: {}\n\n', { headers: { 'content-type': tipo } });
+    assert.doesNotThrow(() => garantizarStream(respuesta, 'x'));
+  }
+});
+
+test('garantizarStream rechaza HTML y JSON también en NDJSON', () => {
+  const html = new Response('<html>error</html>', { headers: { 'content-type': 'text/html' } });
+  assert.throws(() => garantizarStream(html, 'x'), /no es un stream/);
+
+  const json = new Response('{"a":1}', { headers: { 'content-type': 'application/json' } });
+  assert.throws(() => garantizarStream(json, 'ollama', 'ndjson'), /no es un stream/);
+
+  const ndjson = new Response('{"a":1}\n', { headers: { 'content-type': 'application/x-ndjson' } });
+  assert.doesNotThrow(() => garantizarStream(ndjson, 'ollama', 'ndjson'));
 });
