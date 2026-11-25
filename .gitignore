@@ -29,3 +29,14 @@ renderer/katex/
 
 # Worktrees aislados de los subagentes
 .worktrees/
+
+# Artefactos de la sesión de construcción (transcripciones, capturas, estado
+# de la herramienta que generó el proyecto). No son producto y no deben viajar.
+/craft.json
+/feed.json
+/transcript.json
+/usage.json
+/capture/
+/inbox/
+/investigation.cany/
+/index.html
