@@ -3,9 +3,17 @@
 **No al 100 %: es todo lo que se puede demostrar en esta máquina.**
 Todo lo que estaba abierto tiene prueba: acceso a ficheros confinado, paridad
 visual medida contra el original, historial de git limpio, un encargo completo
-ejecutado (tres ficheros, terminal, subagente y revert) y **601 pruebas en verde**
-(2026-11-20).
+ejecutado (tres ficheros, terminal, subagente y revert) y **620 pruebas en verde**
+(2026-11-25).
 La firma no se paga: se publica la huella SHA-256 de cada ejecutable.
+
+> **Aviso del 2026-11-25.** La 0.3.0 publicada **no guardaba sesiones**: el
+> commit `6f43334` llamaba a `enColaTienda` sin definirla y los `catch` lo
+> silenciaban. Está corregido en el árbol (cola en `electron/session-queue.cjs`,
+> con pruebas), pero los instaladores de la 0.3.0 siguen siendo los defectuosos:
+> hay que recompilar y volver a publicar. El `Setup` no se pudo regenerar en
+> esta máquina (el paso del desinstalador de NSIS devuelve 2); el portable sí se
+> regeneró. Ver `docs/analisis-agente-2026-11-25.md`.
 
 Lo único que **no** se ha probado es macOS y Linux: el desarrollo y toda la
 verificación son en Windows.
@@ -20,28 +28,31 @@ máquina está en un verificador:
 npm run verify:release
 ```
 
-Comprueba que los ejecutables lleven dentro el código de hoy (comparando
-**bytes**, no fechas), que las fuentes vayan con su licencia y que el motor esté
-compilado. Hoy responde:
+Comprueba que `dist/` corresponda a `src/` (compila a un temporal y compara
+bytes), que el asar lleve el código, la `LICENSE` y los `asarUnpack`, que las
+fuentes vayan con su licencia y que el motor esté compilado. Hoy, con el
+portable regenerado y el `Setup` pendiente de reconstruir en CI, responde:
 
 ```
-OK   el asar lleva los 232 ficheros del código, idénticos byte a byte (más 38 .d.ts ignorados: son tipos)
-OK   release/Opengravity-Setup-0.3.0.exe (96615 KB) es posterior al asar
-AVISO release/Opengravity-Setup-0.3.0.exe: SIN firma Authenticode (Windows dirá «editor desconocido»)
-OK   release/Opengravity-0.3.0.exe (88412 KB) es posterior al asar
+OK   dist/ coincide con la compilación de src/ (38 .js)
+OK   el asar lleva los 234 ficheros del código, idénticos byte a byte (más 38 .d.ts ignorados: son tipos)
+OK   el asar incluye LICENSE (MIT)
+OK   desempaquetado correcto: electron/sandbox-run.cs
+OK   desempaquetado correcto: electron/sandbox-win.ps1
+OK   desempaquetado correcto: electron/decrypt-keys.cjs
+FALLO  no existe release/Opengravity-Setup-0.3.0.exe
+OK   release/Opengravity-0.3.0.exe (88417 KB) es posterior al asar
 AVISO release/Opengravity-0.3.0.exe: SIN firma Authenticode (Windows dirá «editor desconocido»)
 OK   7 fuentes con assets/fonts/OFL.txt al lado
-OK   compilado: dist/index.js
-OK   compilado: dist/agent/loop.js
+FALLO  latest.yml apunta a un instalador inexistente: Opengravity-Setup-0.3.0.exe
 ```
 
-Con eso el veredicto es **«entregable, con lo avisado a la vista»**: los 232
-ficheros del código del paquete coinciden byte a byte con el disco. Lo que queda
-en rojo es la firma, que no es código.
+Con eso el veredicto es **«NO se puede entregar todavía»**: falta el `Setup`
+(el paso del desinstalador de NSIS devuelve 2 en esta máquina) y `latest.yml`
+sigue apuntando a él. El portable **0.3.0** sí está regenerado con el código
+corregido y su huella SHA-256 está en `release/SHA256SUMS.txt`. Lo demás —asar
+byte a byte, `dist==src`, `LICENSE` y desempaquetados— está en verde.
 
-Los binarios **0.3.0** están generados y verificados con
-`npm run verify:release`; las huellas SHA-256 están en
-`release/SHA256SUMS.txt`.
 
 ---
 
@@ -50,7 +61,7 @@ Los binarios **0.3.0** están generados y verificados con
 | Cosa | Cómo se comprobó |
 |---|---|
 | Compila | `npm run build`, sin errores |
-| Pruebas | 601 casos, 0 fallos (2026-11-20) |
+| Pruebas | 620 casos, 0 fallos (2026-11-25) |
 | El paquete lleva el código actual | 232 ficheros comparados byte a byte contra el disco (`npm run verify:release`) |
 | Actualizador | `electron-updater` con comprobación de versión, progreso y verificación SHA-256 |
 | El cierre mata sus procesos | Un hijo real de 10 minutos murió y se confirmó antes de devolver el control, en 86 ms |
