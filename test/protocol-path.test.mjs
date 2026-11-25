@@ -33,15 +33,29 @@ test('el parser de URL ya colapsa los ../ antes de resolver', () => {
   assert.equal(destino, path.join(RAIZ, 'secreto.txt'));
 });
 
-test('rechaza la salida con barra invertida codificada (Windows)', () => {
+test('la barra invertida codificada no escapa de la raíz (Windows)', (t) => {
   // `..%5C..%5C` es la variante que se colaba: el parser de URL no la mira y
-  // `path.join` la trata como separador, así que subía dos niveles.
-  assert.equal(resolverRutaApp(RAIZ, 'app://local/..%5C..%5CUsers%5Csecreto.txt'), null);
+  // `path.resolve` la trata como separador en Windows, así que subía dos niveles.
+  const destino = resolverRutaApp(RAIZ, 'app://local/..%5C..%5CUsers%5Csecreto.txt');
+  if (process.platform === 'win32') {
+    assert.equal(destino, null);
+    return;
+  }
+  // En POSIX la barra invertida es un carácter de nombre, no un separador: la
+  // ruta queda dentro de la raíz, que es justo lo que debe pasar.
+  assert.ok(destino && destino.startsWith(RAIZ + path.sep));
+  t.diagnostic('POSIX: la barra invertida no es separador de ruta');
 });
 
-test('rechaza una ruta absoluta colada en la URL', () => {
-  // Sin contención, `path.resolve` con una ruta absoluta descarta la raíz.
-  assert.equal(resolverRutaApp(RAIZ, 'app://local/C:%5CWindows%5Cwin.ini'), null);
+test('una ruta absoluta colada en la URL no sale de la raíz', (t) => {
+  // En Windows `C:\...` descarta la raíz al resolver; en POSIX no es absoluta.
+  const destino = resolverRutaApp(RAIZ, 'app://local/C:%5CWindows%5Cwin.ini');
+  if (process.platform === 'win32') {
+    assert.equal(destino, null);
+    return;
+  }
+  assert.ok(destino && destino.startsWith(RAIZ + path.sep));
+  t.diagnostic('POSIX: C:\\... es un nombre relativo dentro de la raíz');
 });
 
 test('rechaza secuencias de escape mal formadas', () => {

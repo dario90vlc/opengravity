@@ -21,3 +21,19 @@ jobs:
       - run: npm run verify:release
       - run: npm run verify:selector 9224
       - run: npm run verify:installer
+
+  # La suite se escribió en Windows y se verificó en Windows. Este trabajo es la
+  # red que avisa cuando una prueba asume rutas o DNS de Windows: el producto
+  # también declara target Linux.
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
