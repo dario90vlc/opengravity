@@ -15,7 +15,7 @@
  * se carga con `import()` dinámico, así este fichero puede ser CommonJS.
  */
 
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, protocol, net, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, protocol, net, safeStorage, session } = require('electron');
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const os = require('node:os');
@@ -49,6 +49,8 @@ const sshfs = require('./sshfs.cjs');
 const remoteProject = new RemoteProject(sshRemoto.workspace);
 const { diffLines, compactDiff } = require('./diff.cjs');
 const { conMonitorDeSeguridad } = require('./guardian.cjs');
+const { entornoDePlugin } = require('./plugin-env.cjs');
+const { crearCola } = require('./session-queue.cjs');
 const {
   conHooks,
   aplicarHooksDeTexto,
@@ -560,7 +562,7 @@ const ENTORNO =
     : `Entorno: ${process.platform}. Shell POSIX.`;
 
 const SYSTEM_PROMPT = `<identity>
-You are Antigravity, a powerful agentic AI assistant designed by the Google Deepmind team.
+You are Opengravity, a powerful agentic AI assistant built as an open-source desktop IDE.
 You are working with a USER to solve their task.
 The USER will send you requests, which you must always prioritize addressing. User requests are enclosed within <USER_REQUEST> tags.
 </identity>
@@ -1607,7 +1609,7 @@ ipcMain.handle('mcp:probe', async (_event, server) => {
    */
   const comando = String(server.command).trim();
   const args = (Array.isArray(server.args) ? server.args : []).map(String);
-  const guardado = (state.prefs.plugins ?? []).some(
+  const guardado = (state.prefs.plugins ?? []).find(
     (plugin) =>
       String(plugin.command ?? '').trim() === comando &&
       JSON.stringify((plugin.args ?? []).map(String)) === JSON.stringify(args),
@@ -1622,9 +1624,15 @@ ipcMain.handle('mcp:probe', async (_event, server) => {
     const { StdioMcpClient } = await import('../dist/mcp/stdio-client.js');
 
     client = await StdioMcpClient.start({
-      command: server.command,
-      args: Array.isArray(server.args) ? server.args : [],
-      env: server.env ?? {},
+      command: guardado.command,
+      args: Array.isArray(guardado.args) ? guardado.args : [],
+      /*
+       * El entorno sale del plugin guardado, no del payload del renderer. Si se
+       * aceptara el `env` que llega por IPC, la comprobación de «ya está
+       * guardado» no serviría de nada: bastaría reutilizar un comando guardado
+       * y colar `NODE_OPTIONS=--require …` en el arranque.
+       */
+      env: entornoDePlugin(guardado),
       cwd: state.cwd,
     });
 
@@ -2985,6 +2993,17 @@ async function askPermission(win, message, detail) {
 /** Instancia perezosa del almacén de sesiones. */
 let store = null;
 
+/**
+ * Serializa las mutaciones del almacén.
+ *
+ * El commit de 0.3.0 empezó a llamar a `enColaTienda` en ocho sitios, pero la
+ * función no existía: cada escritura lanzaba un ReferenceError que los `catch`
+ * de «best-effort» se tragaban. El resultado era que la app no guardaba,
+ * renombraba ni borraba sesiones, y nadie se enteraba. Con esta cola, las
+ * mutaciones se ejecutan en orden y un fallo no bloquea la siguiente.
+ */
+const enColaTienda = crearCola();
+
 async function getStore() {
   if (store) return store;
   const { JsonlSessionStore } = await getEngine();
@@ -3120,14 +3139,72 @@ function createWindow() {
 
   /*
    * El webview lo crea el renderer con su propia partición; se fuerza aquí para
-   * que ninguna página adjunte preload ni integración de Node.
+   * que ninguna página adjunte preload ni integración de Node. Además solo se
+   * permite adjuntar una URL web: un `file://` en un webview sería una puerta de
+   * lectura al disco desde una página comprometida.
    */
-  mainWindow.webContents.on('will-attach-webview', (_event, webPreferences) => {
+  mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    const src = String(params?.src ?? '');
+    if (src !== '' && src !== 'about:blank' && !/^https?:\/\//i.test(src)) {
+      event.preventDefault();
+      return;
+    }
     delete webPreferences.preload;
     webPreferences.nodeIntegration = false;
     webPreferences.contextIsolation = true;
     webPreferences.partition = 'persist:opengravity-browser';
   });
+
+  /*
+   * Navegación dentro del webview: solo web. Un enlace a `file://` o a un
+   * esquema interno se bloquea; las ventanas nuevas van al navegador del
+   * sistema, igual que en la ventana principal.
+   */
+  mainWindow.webContents.on('did-attach-webview', (_event, contents) => {
+    contents.on('will-navigate', (evento, url) => {
+      if (!/^(https?|about):/i.test(String(url))) evento.preventDefault();
+    });
+    contents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+      return { action: 'deny' };
+    });
+  });
+
+  /*
+   * Permisos del navegador integrado: se deniega todo salvo escribir en el
+   * portapapeles (los botones de copiar de la interfaz). Un panel de navegación
+   * dentro del IDE no necesita cámara, micrófono, geolocalización ni
+   * notificaciones, y concederlos por defecto amplía la superficie sin que el
+   * usuario lo haya pedido.
+   */
+  const PERMISOS_PERMITIDOS = new Set(['clipboard-sanitized-write']);
+  for (const particion of [
+    'persist:opengravity-browser',
+    'persist:opengravity-agent-browser',
+    'persist:opengravity-flow',
+  ]) {
+    try {
+      const sesion = session.fromPartition(particion);
+      sesion.setPermissionRequestHandler((_contenido, permiso, callback) =>
+        callback(PERMISOS_PERMITIDOS.has(permiso)),
+      );
+      sesion.setPermissionCheckHandler((_contenido, permiso) =>
+        PERMISOS_PERMITIDOS.has(permiso),
+      );
+    } catch {
+      // una partición que aún no existe se crea al primer uso
+    }
+  }
+  try {
+    session.defaultSession.setPermissionRequestHandler((_contenido, permiso, callback) =>
+      callback(PERMISOS_PERMITIDOS.has(permiso)),
+    );
+    session.defaultSession.setPermissionCheckHandler((_contenido, permiso) =>
+      PERMISOS_PERMITIDOS.has(permiso),
+    );
+  } catch {
+    // sin sesión por defecto (no debería ocurrir)
+  }
 
   /*
    * La ventana principal solo debe mostrar la interfaz de la app (app://).
@@ -4936,10 +5013,47 @@ ipcMain.handle('chat:abort', async () => {
 
   if (currentAbort) {
     currentAbort.abort();
+    /*
+     * El Stop detiene también lo delegado. Si los subagentes siguen, terminan
+     * después del turno y pueden despertar uno nuevo sobre una conversación que
+     * el usuario acaba de parar.
+     */
+    try {
+      subagentes.matar([]);
+    } catch {
+      // sin subagentes en ejecución
+    }
     return { ok: true };
   }
   return { ok: false };
 });
+
+/**
+ * Guarda en el historial el mensaje del usuario de un turno abortado.
+ *
+ * Sin esto, lo que el usuario escribió se veía en pantalla pero no existía para
+ * el modelo ni al reabrir la conversación: el siguiente turno no lo veía y el
+ * fichero de sesión tampoco lo tenía. Se guarda solo la entrada, no una
+ * respuesta a medias, para que el modelo no la tome por una respuesta válida.
+ */
+async function conservarEntradaAbortada(entrada) {
+  if (!entrada) return;
+
+  const previos = Array.isArray(state.messages) ? state.messages : [];
+  const ultimo = previos[previos.length - 1];
+  if (ultimo?.role === 'user' && ultimo.content === entrada) return;
+
+  const mensaje = { role: 'user', content: entrada };
+  state.messages = [...previos, mensaje];
+
+  if (!state.sessionId || state.prefs.saveHistory === false) return;
+  try {
+    const sessions = await getStore();
+    await enColaTienda(() => sessions.append(state.sessionId, mensajesParaDisco([mensaje])));
+  } catch {
+    // guardar es best-effort: no debe romper el cierre del turno
+  }
+}
 
 /*
  * Servidores MCP: se arrancan una vez por workspace y configuración, no en
@@ -5014,6 +5128,9 @@ async function cargarPlugins(cwd, prefs) {
       const client = await StdioMcpClient.start({
         command: plugin.command,
         args: Array.isArray(plugin.args) ? plugin.args : [],
+        // Las variables declaradas por el plugin, sin las que permiten cargar
+        // código (NODE_OPTIONS, PATH…). El resto del entorno ya viene saneado.
+        env: entornoDePlugin(plugin),
         cwd,
         onStderr: (chunk) => console.error(`[plugin ${nombre}] ${chunk}`),
       });
@@ -7128,6 +7245,9 @@ ipcMain.handle('chat:send', async (event, payload) => {
   // cuando el usuario ha encendido el pensamiento.
   const nivelDePensamientoDelTurno = ajustesDePensamientoDelTurno(effort, state.model);
 
+  /** Entrada ya formateada del turno, para poder conservarla si se aborta. */
+  let entradaDelTurno = '';
+
   try {
     const systemPrompt =
       SYSTEM_PROMPT +
@@ -7149,6 +7269,7 @@ ipcMain.handle('chat:send', async (event, payload) => {
     const entradaFormateada = input.includes('<USER_REQUEST>')
       ? input
       : `<USER_REQUEST>\n${input}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: ${new Date().toISOString()}.\n</ADDITIONAL_METADATA>`;
+    entradaDelTurno = entradaFormateada;
 
     const result = await runAgent(
       {
@@ -7354,12 +7475,14 @@ ipcMain.handle('chat:send', async (event, payload) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (abortSolicitado && controller.signal.aborted) {
+      await conservarEntradaAbortada(entradaDelTurno);
       send({ type: 'aborted', sessionId: state.sessionId });
       return { ok: true, aborted: true };
     }
     send({ type: 'error', message });
     return { ok: false, error: message };
   } finally {
+    const turnoAbortado = controller.signal.aborted;
     currentAbort = null;
     abortSolicitado = false;
     currentTurnKey = null;
@@ -7368,9 +7491,15 @@ ipcMain.handle('chat:send', async (event, payload) => {
     void cerrarTareasAgenteDelTurno();
 
     // Si un subagente terminó justo cuando el turno cerraba, su resumen no
-    // puede quedarse en el array: se entrega como despertar.
+    // puede quedarse en el array: se entrega como despertar. Tras un Stop no se
+    // despierta nada: la cola se vacía y el usuario decide cuándo volver.
     const resultadosSubagentes = extraerResultadosSubagentes(state.sessionId);
-    if (resultadosSubagentes.length > 0 && mainWindow && !mainWindow.isDestroyed()) {
+    if (
+      resultadosSubagentes.length > 0 &&
+      !turnoAbortado &&
+      mainWindow &&
+      !mainWindow.isDestroyed()
+    ) {
       mainWindow.webContents.send('task:wake', {
         texto: resultadosSubagentes.join('\n\n'),
         sessionId: state.sessionId,
