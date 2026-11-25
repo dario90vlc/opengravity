@@ -164,7 +164,15 @@ async function volcar(conversacion) {
 
   try {
     await fsp.mkdir(carpetaBase, { recursive: true });
-    await fsp.writeFile(rutaDe(clave), JSON.stringify(serializar(trayectoria)), 'utf8');
+    /*
+     * Temporal + rename: un corte a mitad deja el volcado anterior intacto.
+     * Antes se escribía directo y un JSON truncado hacía que `asegurar()` lo
+     * descartara: «deshacer» se rompía en silencio.
+     */
+    const destino = rutaDe(clave);
+    const temporal = `${destino}.tmp-${process.pid}-${Date.now()}`;
+    await fsp.writeFile(temporal, JSON.stringify(serializar(trayectoria)), 'utf8');
+    await fsp.rename(temporal, destino);
   } catch {
     // sin persistencia se sigue funcionando en memoria
   }

@@ -106,24 +106,60 @@ class AlmacenDeMemoria {
 
   async cargar() {
     if (this.cargado) return this;
+
+    let crudo;
     try {
-      const crudo = await fsp.readFile(this.archivo, 'utf8');
+      crudo = await fsp.readFile(this.archivo, 'utf8');
+    } catch (error) {
+      // Que no exista es normal (primera vez). Que no se pueda leer, no: se
+      // aparta para no pisarlo en la siguiente escritura.
+      if (error?.code !== 'ENOENT') await this.apartarCorrupto('no se pudo leer');
+      this.memorias = [];
+      this.cargado = true;
+      return this;
+    }
+
+    try {
       const datos = JSON.parse(crudo);
       this.memorias = Array.isArray(datos?.memorias) ? datos.memorias : [];
     } catch {
+      /*
+       * Antes un JSON corrupto dejaba `[]` en memoria y la siguiente escritura
+       * lo sobrescribía: la memoria del usuario se perdía sin rastro. Ahora se
+       * guarda una copia a un lado y se sigue arrancando.
+       */
+      await this.apartarCorrupto('JSON inválido');
       this.memorias = [];
     }
     this.cargado = true;
     return this;
   }
 
+  /** Copia el fichero ilegible a `<archivo>.corrupt-<fecha>` para no perderlo. */
+  async apartarCorrupto(motivo) {
+    const marca = new Date().toISOString().replace(/[:.]/g, '-');
+    const destino = `${this.archivo}.corrupt-${marca}`;
+    try {
+      await fsp.copyFile(this.archivo, destino);
+      console.error(`[memoria] ${this.archivo} ilegible (${motivo}); copia en ${destino}`);
+    } catch {
+      // si tampoco se puede copiar, se sigue con memoria vacía
+    }
+  }
+
   async guardar() {
     await fsp.mkdir(path.dirname(this.archivo), { recursive: true });
+    /*
+     * Temporal + rename: un corte a mitad de escritura deja el fichero anterior
+     * intacto, no un JSON truncado que la próxima carga descartaría.
+     */
+    const temporal = `${this.archivo}.tmp-${process.pid}-${Date.now()}`;
     await fsp.writeFile(
-      this.archivo,
+      temporal,
       JSON.stringify({ version: 1, memorias: this.memorias }, null, 2),
       'utf8',
     );
+    await fsp.rename(temporal, this.archivo);
   }
 
   /** Añade una memoria. Devuelve la entrada creada o la existente si era duplicada. */
