@@ -23,11 +23,32 @@ test('write_file(src/) solo cubre ese prefijo', () => {
   assert.equal(decidirPorReglas('write_file', { path: 'tests/a.ts' }, permisos), null);
 });
 
-test('command(prefix) respeta tokens y rechaza constructos peligrosos', () => {
+test('command(prefix) no autoriza cadenas, tuberías ni redirecciones', () => {
   const permisos = { allow: ['command(git)'] };
-  assert.equal(decidirPorReglas('run_command', { command: 'git status && git log' }, permisos), 'allow');
+  assert.equal(decidirPorReglas('run_command', { command: 'git status' }, permisos), 'allow');
   assert.equal(decidirPorReglas('run_command', { command: 'gitlab status' }, permisos), null);
+  assert.equal(
+    decidirPorReglas('run_command', { command: 'git status && rm -rf ./src' }, permisos),
+    null,
+  );
+  assert.equal(
+    decidirPorReglas('run_command', { command: 'git log | tee fuera.txt' }, permisos),
+    null,
+  );
+  assert.equal(decidirPorReglas('run_command', { command: 'git log > fuera.txt' }, permisos), null);
   assert.equal(decidirPorReglas('run_command', { command: 'git log $(whoami)' }, permisos), null);
+  assert.equal(decidirPorReglas('run_command', { command: 'cmd /c del /s /q *' }, permisos), null);
+});
+
+test('un deny con regex ve detrás de env, timeout y nice', () => {
+  const permisos = { deny: ['command(regex:^rm )'] };
+  assert.equal(decidirPorReglas('run_command', { command: 'rm -rf /' }, permisos), 'deny');
+  assert.equal(
+    decidirPorReglas('run_command', { command: 'env A=1 B=2 rm -rf /' }, permisos),
+    'deny',
+  );
+  assert.equal(decidirPorReglas('run_command', { command: 'timeout 5s rm -rf /' }, permisos), 'deny');
+  assert.equal(decidirPorReglas('run_command', { command: 'nice -n 5 rm -rf /' }, permisos), 'deny');
 });
 
 test('write_file implica read_file y deny read bloquea write', () => {

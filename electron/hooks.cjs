@@ -80,6 +80,40 @@ function sanearEntorno(env) {
 }
 
 /**
+ * Alias de argumentos que las herramientas aceptan, con la clave canónica
+ * primero.
+ *
+ * `run_command` acepta `cmd` y `CommandLine` además de `command`. El monitor de
+ * seguridad inspecciona el texto de los argumentos, así que si el alias no se
+ * normaliza aquí, o se evalúa una clave que no es la que se ejecuta, o el texto
+ * inspeccionado queda vacío. Se normaliza antes de los permisos, del snapshot y
+ * de la herramienta: lo que se evalúa es exactamente lo que se ejecuta.
+ */
+const ALIAS_ARGUMENTOS = {
+  run_command: { command: ['cmd', 'CommandLine', 'Command', 'command_line'] },
+};
+
+function normalizarAlias(toolName, args) {
+  const mapa = ALIAS_ARGUMENTOS[toolName];
+  if (!mapa) return { args, notas: [] };
+
+  let nuevos = args;
+  const notas = [];
+
+  for (const [canonica, alias] of Object.entries(mapa)) {
+    if (nuevos[canonica] !== undefined) continue;
+    const encontrado = alias.find((nombre) => typeof nuevos[nombre] === 'string');
+    if (!encontrado) continue;
+    if (nuevos === args) nuevos = { ...args };
+    nuevos[canonica] = nuevos[encontrado];
+    delete nuevos[encontrado];
+    notas.push(`${encontrado} → ${canonica}`);
+  }
+
+  return { args: nuevos, notas };
+}
+
+/**
  * Pre-hook: convierte rutas relativas en absolutas respecto al workspace.
  *
  * Sin esto el agente falla con ENOENT cuando pasa una ruta relativa, y entonces
@@ -274,6 +308,10 @@ function conHooks(tool, opciones) {
 
       // --- pre ---
       let actuales = args ?? {};
+      const alias = normalizarAlias(tool.name, actuales);
+      actuales = alias.args;
+      notas.push(...alias.notas);
+
       const ruta = absolutizarRutas(
         tool.name,
         actuales,

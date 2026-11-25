@@ -104,9 +104,22 @@ function coincideAccion(accionRegla: Accion, accion: Accion): boolean {
   return false;
 }
 
+/**
+ * Operadores que encadenan órdenes o redirigen su salida. Una regla de prefijo
+ * autoriza UNA orden: si aparecen, la regla no se aplica y se pide permiso.
+ */
+const OPERADORES_SHELL = /[;&|\r\n<>]/;
+
+/** Envoltorios que ejecutan la orden que llevan dentro (`cmd /c`, `sh -c`…). */
+const EJECUTA_OTRA_ORDEN =
+  /\b(?:cmd(?:\.exe)?\s*\/c|powershell(?:\.exe)?\b|pwsh(?:\.exe)?\b|(?:ba|z|k)?sh\s+-c)\b/i;
+
 function comandoSeguro(valor: string): boolean {
   // Constructos que pueden esconder ejecución arbitraria: sin prefijo.
-  return !/\$\(|`|\$\(\(|<\(|\{[^}]*,[^}]*\}/.test(valor);
+  if (/\$\(|`|<\(|\{[^}]*,[^}]*\}/.test(valor)) return false;
+  if (OPERADORES_SHELL.test(valor)) return false;
+  if (EJECUTA_OTRA_ORDEN.test(valor)) return false;
+  return true;
 }
 
 function prefijoDeTokens(valor: string, patron: string): boolean {
@@ -117,22 +130,51 @@ function prefijoDeTokens(valor: string, patron: string): boolean {
   return objetivoTokens.every((token, indice) => tokens[indice] === token);
 }
 
+/**
+ * Desenvuelve `env A=1 B=2 cmd`, `timeout 5s cmd`, `nice -n 5 cmd`…
+ *
+ * Antes solo saltaba un token, así que `env A=1 B=2 rm` no se reconocía como
+ * `rm` y una regla `deny` con `^rm` se esquivaba con dos variables de entorno.
+ */
 function envoltorioTransparente(valor: string): string | null {
-  const coincidencia = /^(?:timeout|nohup|nice|env)\s+(?:\S+\s+)?(.+)$/.exec(valor);
-  return coincidencia?.[1] ?? null;
+  const coincidencia = /^(?:timeout|nohup|nice|env)\s+(.+)$/.exec(valor.trim());
+  if (!coincidencia) return null;
+
+  const capturado = coincidencia[1];
+  if (!capturado) return null;
+  let resto = capturado.trim();
+  const esAsignacion = /^[A-Za-z_][A-Za-z0-9_]*=\S*$/;
+  const esOpcion = /^-/;
+  const esCantidad = /^\d+(?:\.\d+)?[smhd]?$/;
+
+  for (;;) {
+    const tokens = resto.split(/\s+/);
+    if (tokens.length <= 1) break;
+    const primero = tokens[0] ?? '';
+    if (esAsignacion.test(primero) || esOpcion.test(primero) || esCantidad.test(primero)) {
+      resto = tokens.slice(1).join(' ');
+      continue;
+    }
+    break;
+  }
+
+  return resto.length > 0 ? resto : null;
 }
 
 function coincideComando(valor: string, patron: string): boolean {
   if (patron === '*') return true;
   const interno = envoltorioTransparente(valor);
-  if (interno) return coincideComando(interno, patron);
   if (patron.startsWith('regex:')) {
     try {
-      return new RegExp(patron.slice(6)).test(valor);
+      const re = new RegExp(patron.slice(6));
+      // El regex debe ver también lo que hay detrás del envoltorio: si no,
+      // `env A=1 B=2 rm -rf /` esquiva un `deny` con `^rm`.
+      return re.test(valor) || (interno !== null && re.test(interno));
     } catch {
       return false;
     }
   }
+  if (interno) return coincideComando(interno, patron);
   return prefijoDeTokens(valor, patron);
 }
 

@@ -277,6 +277,22 @@ describe('conHooks', () => {
     const resultado = await envuelta.execute({});
     assert.equal(resultado.content, 'contenido normal');
   });
+
+  test('normaliza los alias de comando antes de ejecutar', async () => {
+    let recibido = null;
+    const falsa = {
+      name: 'run_command',
+      async execute(args) {
+        recibido = args;
+        return { content: 'ok' };
+      },
+    };
+    const envuelta = conHooks(falsa, { getCwd: () => '/proyecto', getLimite: () => 16000 });
+    await envuelta.execute({ cmd: 'npm test' });
+
+    assert.equal(recibido.command, 'npm test');
+    assert.equal(recibido.cmd, undefined, 'el alias no debe sobrevivir a la normalización');
+  });
 });
 
 describe('aplicarHooksDeTexto', () => {

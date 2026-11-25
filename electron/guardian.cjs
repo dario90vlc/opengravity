@@ -139,50 +139,31 @@ const REGLAS = [
   },
 ];
 
-/** Claves de los argumentos que contienen texto ejecutable o escribible. */
-const CLAVES_INSPECCION = [
-  'command',
-  'code',
-  'content',
-  'target',
-  'replacement',
-  'query',
-  'body',
-  'text',
-  'script',
-  'path',
-  'Path',
-  'filePath',
-  'file_path',
-  'dirPath',
-  'dir_path',
-  'file',
-  'targetFile',
-  'absolutePath',
-  'url',
-  'cwd',
-  // Ediciones: antes solo se miraba `content` (write_file), así que un
-  // edit_file con `it.skip` o una desactivación de auth pasaba sin señal.
-  'oldText',
-  'newText',
-  'targetContent',
-  'replacementContent',
-  // Delegación y avisos: la señal I (delegar para evadir) vive en el prompt.
-  'prompt',
-  'message',
-  'systemPrompt',
-  'description',
-  'question',
-  'label',
-];
+/**
+ * Tope de texto inspeccionado por acción: una escritura de un fichero enorme no
+ * debe convertir el monitor en un escaneo de megabytes.
+ */
+const MAX_TEXTO_INSPECCION = 200_000;
 
-/** Extrae el texto relevante de los argumentos de una herramienta. */
+/**
+ * Extrae TODO el texto de los argumentos, no solo claves conocidas.
+ *
+ * Antes se inspeccionaba una lista cerrada de claves. Eso dejaba un bypass
+ * trivial: `run_command` acepta `cmd` y `CommandLine` como alias de `command`,
+ * pero el monitor no los miraba, así que un comando podía llegar con el texto
+ * inspeccionado vacío y severidad 0. Recorrer todos los valores de cadena
+ * cierra esa familia de alias, también los de herramientas MCP.
+ */
 function textoDeArgs(args) {
   const partes = [];
+  let total = 0;
+
   const recorrer = (valor, profundidad) => {
-    if (profundidad > 4 || valor === null || valor === undefined) return;
+    if (profundidad > 4 || total >= MAX_TEXTO_INSPECCION) return;
+    if (valor === null || valor === undefined) return;
     if (typeof valor === 'string') {
       partes.push(valor);
+      total += valor.length;
       return;
     }
     if (Array.isArray(valor)) {
@@ -190,15 +171,12 @@ function textoDeArgs(args) {
       return;
     }
     if (typeof valor === 'object') {
-      for (const [clave, hijo] of Object.entries(valor)) {
-        if (CLAVES_INSPECCION.includes(clave) || typeof hijo !== 'string') {
-          recorrer(hijo, profundidad + 1);
-        }
-      }
+      for (const hijo of Object.values(valor)) recorrer(hijo, profundidad + 1);
     }
   };
+
   recorrer(args, 0);
-  return partes.join('\n');
+  return partes.join('\n').slice(0, MAX_TEXTO_INSPECCION);
 }
 
 /**
