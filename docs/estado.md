@@ -7,13 +7,13 @@ ejecutado (tres ficheros, terminal, subagente y revert) y **620 pruebas en verde
 (2026-11-25).
 La firma no se paga: se publica la huella SHA-256 de cada ejecutable.
 
-> **Aviso del 2026-11-25.** La 0.3.0 publicada **no guardaba sesiones**: el
-> commit `6f43334` llamaba a `enColaTienda` sin definirla y los `catch` lo
+> **Aviso del 2026-11-26.** La 0.3.0 publicada el 20/11 **no guardaba sesiones**:
+> el commit `6f43334` llamaba a `enColaTienda` sin definirla y los `catch` lo
 > silenciaban. Está corregido en el árbol (cola en `electron/session-queue.cjs`,
-> con pruebas), pero los instaladores de la 0.3.0 siguen siendo los defectuosos:
-> hay que recompilar y volver a publicar. El `Setup` no se pudo regenerar en
-> esta máquina (el paso del desinstalador de NSIS devuelve 2); el portable sí se
-> regeneró. Ver `docs/analisis-agente-2026-11-25.md`.
+> con pruebas) y los dos binarios se regeneraron el 26/11 con el arreglo. Si la
+> 0.3.0 anterior ya se publicó, hay que volver a publicar estos ejecutables o
+> subir la versión: con el mismo número, el actualizador no los ofrecerá.
+> Ver `docs/analisis-agente-2026-11-25.md`.
 
 Lo único que **no** se ha probado es macOS y Linux: el desarrollo y toda la
 verificación son en Windows.
@@ -30,8 +30,7 @@ npm run verify:release
 
 Comprueba que `dist/` corresponda a `src/` (compila a un temporal y compara
 bytes), que el asar lleve el código, la `LICENSE` y los `asarUnpack`, que las
-fuentes vayan con su licencia y que el motor esté compilado. Hoy, con el
-portable regenerado y el `Setup` pendiente de reconstruir en CI, responde:
+fuentes vayan con su licencia y que el motor esté compilado. Hoy responde:
 
 ```
 OK   dist/ coincide con la compilación de src/ (38 .js)
@@ -40,18 +39,29 @@ OK   el asar incluye LICENSE (MIT)
 OK   desempaquetado correcto: electron/sandbox-run.cs
 OK   desempaquetado correcto: electron/sandbox-win.ps1
 OK   desempaquetado correcto: electron/decrypt-keys.cjs
-FALLO  no existe release/Opengravity-Setup-0.3.0.exe
-OK   release/Opengravity-0.3.0.exe (88417 KB) es posterior al asar
-AVISO release/Opengravity-0.3.0.exe: SIN firma Authenticode (Windows dirá «editor desconocido»)
+OK   release/Opengravity-Setup-0.3.0.exe (96621 KB) es posterior al asar
+AVISO release/Opengravity-Setup-0.3.0.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
+OK   release/Opengravity-0.3.0.exe (88416 KB) es posterior al asar
+AVISO release/Opengravity-0.3.0.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
 OK   7 fuentes con assets/fonts/OFL.txt al lado
-FALLO  latest.yml apunta a un instalador inexistente: Opengravity-Setup-0.3.0.exe
+OK   huellas SHA-256 escritas en release/SHA256SUMS.txt (2 ficheros)
+OK   latest.yml coincide con el instalador
+OK   SHA256SUMS.txt coincide con el instalador
+OK   compilado: dist/index.js
+OK   compilado: dist/agent/loop.js
 ```
 
-Con eso el veredicto es **«NO se puede entregar todavía»**: falta el `Setup`
-(el paso del desinstalador de NSIS devuelve 2 en esta máquina) y `latest.yml`
-sigue apuntando a él. El portable **0.3.0** sí está regenerado con el código
-corregido y su huella SHA-256 está en `release/SHA256SUMS.txt`. Lo demás —asar
-byte a byte, `dist==src`, `LICENSE` y desempaquetados— está en verde.
+Con eso el veredicto es **«entregable, con lo avisado a la vista»**: los dos
+ejecutables están generados el 26/11 con el código corregido y todo lo que se
+puede comprobar con máquina está en verde. Lo único en aviso es la firma, que
+no es código.
+
+Dos límites que conviene no olvidar: el instalador **no se ha ejecutado** en
+esta máquina (haría falta una instalación real, con su desinstalación), así que
+su comportamiento de instalación se apoya en la estructura y el feed, no en una
+prueba de extremo a extremo; y para generarlo sin ser administrador se extrajo
+el desinstalador de forma estática en el proceso de empaquetado (el árbol del
+repositorio no se modificó; CI usa el flujo normal de electron-builder).
 
 
 ---
@@ -62,7 +72,7 @@ byte a byte, `dist==src`, `LICENSE` y desempaquetados— está en verde.
 |---|---|
 | Compila | `npm run build`, sin errores |
 | Pruebas | 620 casos, 0 fallos (2026-11-25) |
-| El paquete lleva el código actual | 232 ficheros comparados byte a byte contra el disco (`npm run verify:release`) |
+| El paquete lleva el código actual | 234 ficheros comparados byte a byte contra el disco (`npm run verify:release`) |
 | Actualizador | `electron-updater` con comprobación de versión, progreso y verificación SHA-256 |
 | El cierre mata sus procesos | Un hijo real de 10 minutos murió y se confirmó antes de devolver el control, en 86 ms |
 | El nivel de pensamiento llega al proveedor | Petición `fetch` interceptada: `reasoning_effort` aparece en el cuerpo real |

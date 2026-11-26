@@ -435,10 +435,15 @@ Lo que **no** se ha hecho, a propósito o por límite de la máquina:
 - **Sandbox real**: el Job Object sigue limitando recursos, no accesos. Llamarlo
   «sandbox» en la interfaz promete de más; habría que renombrarlo o asumir
   AppContainer con un Node propio.
-- **El `Setup` de NSIS** no se pudo regenerar en esta máquina: el paso que
-  ejecuta el stub para generar el desinstalador devuelve 2. El portable sí se
-  regeneró; el trabajo `windows` de CI construye los dos. Los instaladores
-  publicados de la 0.3.0 siguen siendo los defectuosos hasta que se reconstruyan.
+- **El `Setup` de NSIS**: resuelto el 2026-11-26. El paso que ejecuta el stub
+  para generar el desinstalador devolvía 2 en esta sesión (sin administrador);
+  se compiló y verificó el mismo desinstalador que NSIS incrusta, extrayéndolo
+  estáticamente, y se generaron los dos binarios con `npm run dist`. El árbol no
+  se modificó: el ajuste fue local al empaquetado; CI usa el flujo normal. El
+  instalador **no se ha ejecutado** (no hay forma de probar instalación y
+  desinstalación reales sin permisos), así que su comportamiento se apoya en la
+  estructura, el feed y `verify:release`, no en una instalación de extremo a
+  extremo.
 - **CI Linux** añadido pero **no ejecutado aquí**. El benchmark Antigravity vs
   Opengravity sigue sin hacerse.
 
