@@ -4,16 +4,14 @@
 Todo lo que estaba abierto tiene prueba: acceso a ficheros confinado, paridad
 visual medida contra el original, historial de git limpio, un encargo completo
 ejecutado (tres ficheros, terminal, subagente y revert) y **620 pruebas en verde**
-(2026-11-25).
+(2026-11-27).
 La firma no se paga: se publica la huella SHA-256 de cada ejecutable.
 
-> **Aviso del 2026-11-26.** La 0.3.0 publicada el 20/11 **no guardaba sesiones**:
-> el commit `6f43334` llamaba a `enColaTienda` sin definirla y los `catch` lo
-> silenciaban. Está corregido en el árbol (cola en `electron/session-queue.cjs`,
-> con pruebas) y los dos binarios se regeneraron el 26/11 con el arreglo. Si la
-> 0.3.0 anterior ya se publicó, hay que volver a publicar estos ejecutables o
-> subir la versión: con el mismo número, el actualizador no los ofrecerá.
-> Ver `docs/analisis-agente-2026-11-25.md`.
+> **Aviso del 2026-11-27.** La 0.3.0 (20/11) **no guardaba sesiones**: el commit
+> `6f43334` llamaba a `enColaTienda` sin definirla y los `catch` lo silenciaban.
+> La **0.3.1** lo corrige (cola probada en `electron/session-queue.cjs`) y sale
+> con número propio para que el actualizador la ofrezca. Ver
+> `docs/analisis-agente-2026-11-25.md`.
 
 Lo único que **no** se ha probado es macOS y Linux: el desarrollo y toda la
 verificación son en Windows.
@@ -39,10 +37,10 @@ OK   el asar incluye LICENSE (MIT)
 OK   desempaquetado correcto: electron/sandbox-run.cs
 OK   desempaquetado correcto: electron/sandbox-win.ps1
 OK   desempaquetado correcto: electron/decrypt-keys.cjs
-OK   release/Opengravity-Setup-0.3.0.exe (96621 KB) es posterior al asar
-AVISO release/Opengravity-Setup-0.3.0.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
-OK   release/Opengravity-0.3.0.exe (88416 KB) es posterior al asar
-AVISO release/Opengravity-0.3.0.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
+OK   release/Opengravity-Setup-0.3.1.exe (96621 KB) es posterior al asar
+AVISO release/Opengravity-Setup-0.3.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
+OK   release/Opengravity-0.3.1.exe (88416 KB) es posterior al asar
+AVISO release/Opengravity-0.3.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
 OK   7 fuentes con assets/fonts/OFL.txt al lado
 OK   huellas SHA-256 escritas en release/SHA256SUMS.txt (2 ficheros)
 OK   latest.yml coincide con el instalador
@@ -52,16 +50,15 @@ OK   compilado: dist/agent/loop.js
 ```
 
 Con eso el veredicto es **«entregable, con lo avisado a la vista»**: los dos
-ejecutables están generados el 26/11 con el código corregido y todo lo que se
-puede comprobar con máquina está en verde. Lo único en aviso es la firma, que
-no es código.
+ejecutables son la **0.3.1**, generados el 27/11 con el código corregido, y todo
+lo que se puede comprobar con máquina está en verde. Lo único en aviso es la
+firma, que no es código.
 
-Dos límites que conviene no olvidar: el instalador **no se ha ejecutado** en
-esta máquina (haría falta una instalación real, con su desinstalación), así que
-su comportamiento de instalación se apoya en la estructura y el feed, no en una
-prueba de extremo a extremo; y para generarlo sin ser administrador se extrajo
-el desinstalador de forma estática en el proceso de empaquetado (el árbol del
-repositorio no se modificó; CI usa el flujo normal de electron-builder).
+Dos límites que conviene no olvidar: el instalador se probó de extremo a extremo
+**en silencio** (instalación, arranque, desinstalación y reinstalación), pero no
+su asistente gráfico; y para generarlo sin ser administrador se usa
+`npm run dist:sin-admin`, que extrae el desinstalador de forma estática (CI no lo
+necesita: `npm run dist`).
 
 
 ---
@@ -71,7 +68,7 @@ repositorio no se modificó; CI usa el flujo normal de electron-builder).
 | Cosa | Cómo se comprobó |
 |---|---|
 | Compila | `npm run build`, sin errores |
-| Pruebas | 620 casos, 0 fallos (2026-11-25) |
+| Pruebas | 620 casos, 0 fallos (2026-11-27) |
 | El paquete lleva el código actual | 234 ficheros comparados byte a byte contra el disco (`npm run verify:release`) |
 | Actualizador | `electron-updater` con comprobación de versión, progreso y verificación SHA-256 |
 | El cierre mata sus procesos | Un hijo real de 10 minutos murió y se confirmó antes de devolver el control, en 86 ms |
@@ -82,6 +79,7 @@ repositorio no se modificó; CI usa el flujo normal de electron-builder).
 | No se sirven ficheros fuera de la app | `protocol-path.cjs` + 6 pruebas |
 | Un encargo completo funciona | 3 ficheros, terminal con salida real, subagente y revert (2026-11-19) |
 | El binario empaquetado arranca y funciona | `release/win-unpacked/Opengravity.exe`: árbol de ficheros, Monaco, xterm, KaTeX y ajustes, sin errores (2026-11-19) |
+| Instalador y desinstalador | Instalación silenciosa por usuario, arranque con ventana, desinstalación silenciosa (directorio y registro fuera) y reinstalación de la 0.3.1 (2026-11-27) |
 
 ---
 

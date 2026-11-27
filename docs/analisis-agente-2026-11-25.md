@@ -435,15 +435,12 @@ Lo que **no** se ha hecho, a propósito o por límite de la máquina:
 - **Sandbox real**: el Job Object sigue limitando recursos, no accesos. Llamarlo
   «sandbox» en la interfaz promete de más; habría que renombrarlo o asumir
   AppContainer con un Node propio.
-- **El `Setup` de NSIS**: resuelto el 2026-11-26. El paso que ejecuta el stub
-  para generar el desinstalador devolvía 2 en esta sesión (sin administrador);
-  se compiló y verificó el mismo desinstalador que NSIS incrusta, extrayéndolo
-  estáticamente, y se generaron los dos binarios con `npm run dist`. El árbol no
-  se modificó: el ajuste fue local al empaquetado; CI usa el flujo normal. El
-  instalador **no se ha ejecutado** (no hay forma de probar instalación y
-  desinstalación reales sin permisos), así que su comportamiento se apoya en la
-  estructura, el feed y `verify:release`, no en una instalación de extremo a
-  extremo.
+- **El `Setup` de NSIS**: resuelto. Se añadió `npm run dist:sin-admin`, que
+  extrae el desinstalador de forma estática (la misma vía que electron-builder
+  usa en macOS) cuando la sesión no es administradora; CI usa `npm run dist`
+  normal. La 0.3.1 se instaló en silencio, se lanzó, se desinstaló (directorio y
+  registro fuera) y se reinstaló. El **asistente gráfico** del instalador no se
+  ha ejercitado, y sigue sin haber una prueba automática de instalación.
 - **CI Linux** añadido pero **no ejecutado aquí**. El benchmark Antigravity vs
   Opengravity sigue sin hacerse.
 
