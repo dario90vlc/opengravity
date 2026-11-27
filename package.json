@@ -1,7 +1,7 @@
 {
   "name": "opengravity",
   "productName": "Opengravity",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "IDE con agentes multi-proveedor — app de escritorio open source",
   "license": "MIT",
@@ -19,6 +19,7 @@
     "app:only": "electron .",
     "build:monaco": "node scripts/build-monaco.mjs",
     "dist": "npm run build && npm run build:monaco && electron-builder --win nsis portable --publish never",
+    "dist:sin-admin": "node scripts/dist-sin-admin.mjs",
     "dist:dir": "npm run build && npm run build:monaco && electron-builder --win --dir --publish never",
     "verify:release": "node scripts/verificar-entrega.mjs",
     "verify:selector": "node scripts/verificar-selector.mjs",

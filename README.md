@@ -53,6 +53,33 @@ A standalone Electron app — not an extension — with **Monaco** as the editor
 > reference analysis that informed the design decisions.
 
 
+### What changed in 0.3.1
+
+0.3.1 repairs the session-persistence regression introduced in 0.3.0 and closes
+the findings of a second independent audit. The interface and capabilities are
+the same.
+
+- **Sessions are saved again.** 0.3.0 wrapped eight store writes in a helper that
+  did not exist (`enColaTienda`); the errors were swallowed, so sessions were
+  never created, renamed, deleted or saved. A tested FIFO queue now backs them.
+- **Stop closes the turn.** The user message survives an abort, subagents are
+  cancelled, and no wake-up fires after Stop.
+- **Security monitor.** It reads every string argument, and hooks normalize the
+  `cmd`/`CommandLine` aliases before permissions, diff and execution.
+- **CLI permission rules** no longer match through `&&`, `||`, `|`, redirections,
+  `cmd /c` or `sh -c`; `env`/`timeout`/`nice` are unwrapped before matching.
+- **MCP plugins** only receive their saved environment, without variables that
+  load code (`NODE_OPTIONS`, `PATH`, `LD_PRELOAD`…).
+- **Streaming**: a 200 response that is JSON instead of a stream fails with a
+  clear error instead of saving an empty turn.
+- **Context**: one budget formula, thinking blocks are trimmed, and a last pass
+  keeps every tool call paired with its result.
+- **Durability**: memory and trajectory write through a temp file; a corrupt
+  memory file is copied aside instead of overwritten.
+- **Packaging**: `LICENSE` ships inside the app, `verify:release` checks `dist`
+  against `src`, `asarUnpack` and `LICENSE`, and `npm run dist:sin-admin`
+  packages without administrator rights.
+
 ### What changed in 0.3.0
 
 0.3.0 is the security and reliability release. It keeps the 0.2.0 interface
@@ -172,9 +199,9 @@ npm run dist
 
 This leaves two files in `release/`:
 
-- **`Opengravity-Setup-0.3.0.exe`**: installer (choose a folder, create Start
+- **`Opengravity-Setup-0.3.1.exe`**: installer (choose a folder, create Start
   Menu and desktop shortcuts).
-- **`Opengravity-0.3.0.exe`**: portable, runs without installing.
+- **`Opengravity-0.3.1.exe`**: portable, runs without installing.
 
 `npm run dist:dir` builds only the unpacked app (`release/win-unpacked`), useful
 for inspecting the contents without installing. Executables are not versioned:
@@ -195,13 +222,13 @@ downloaded is the one that was published:
 
 ```powershell
 # 1) Hash of the downloaded file
-Get-FileHash "Opengravity-Setup-0.3.0.exe" -Algorithm SHA256
+Get-FileHash "Opengravity-Setup-0.3.1.exe" -Algorithm SHA256
 
 # 2) Compare it with the published release hash
 Get-Content SHA256SUMS.txt
 
 # 3) If they match, remove the “downloaded from the internet” mark
-Unblock-File "Opengravity-Setup-0.3.0.exe"
+Unblock-File "Opengravity-Setup-0.3.1.exe"
 ```
 
 If the hash does not match, do not install it: it is not the published file.
@@ -521,6 +548,35 @@ Aplicación Electron propia — no una extensión — con **Monaco** como editor
 > análisis de referencia que motivó las decisiones de diseño.
 
 
+### Qué cambia en 0.3.1
+
+0.3.1 repara la regresión de persistencia de sesiones que introdujo la 0.3.0 y
+cierra los hallazgos de una segunda auditoría independiente. La interfaz y las
+capacidades son las mismas.
+
+- **Las sesiones se vuelven a guardar.** La 0.3.0 envolvió ocho escrituras del
+  almacén en una función que no existía (`enColaTienda`); los errores se
+  silenciaban, así que no se creaba, renombraba, borraba ni guardaba ninguna
+  sesión. Ahora hay una cola FIFO con pruebas.
+- **Stop cierra el turno.** El mensaje del usuario sobrevive al aborto, los
+  subagentes se cancelan y no se despierta ningún turno tras un Stop.
+- **Monitor de seguridad.** Lee todos los argumentos de texto, y los hooks
+  normalizan los alias `cmd`/`CommandLine` antes de permisos, diff y ejecución.
+- **Permisos del CLI**: una regla de prefijo ya no cruza `&&`, `||`, `|`,
+  redirecciones, `cmd /c` ni `sh -c`; `env`/`timeout`/`nice` se desenvuelven
+  antes de comparar.
+- **Plugins MCP**: solo reciben su entorno guardado, sin variables que cargan
+  código (`NODE_OPTIONS`, `PATH`, `LD_PRELOAD`…).
+- **Streaming**: una respuesta 200 que es JSON en vez de un stream falla con un
+  error claro en lugar de guardar un turno vacío.
+- **Contexto**: una sola fórmula de presupuesto, se recortan los bloques de
+  pensamiento y una última pasada mantiene cada llamada con su resultado.
+- **Durabilidad**: memoria y trayectoria escriben con temporal+rename; un
+  fichero de memoria corrupto se aparta en vez de sobrescribirse.
+- **Paquete**: `LICENSE` viaja dentro de la app, `verify:release` compara `dist`
+  con `src`, `asarUnpack` y `LICENSE`, y `npm run dist:sin-admin` empaqueta sin
+  permisos de administrador.
+
 ### Qué cambia en 0.3.0
 
 0.3.0 es la versión de seguridad y fiabilidad. Mantiene la interfaz y las
@@ -637,9 +693,9 @@ npm run dist
 
 Deja dos ficheros en `release/`:
 
-- **`Opengravity-Setup-0.3.0.exe`**: instalador (elige carpeta, acceso directo
+- **`Opengravity-Setup-0.3.1.exe`**: instalador (elige carpeta, acceso directo
   en el menú Inicio y en el escritorio).
-- **`Opengravity-0.3.0.exe`**: portable, se ejecuta sin instalar.
+- **`Opengravity-0.3.1.exe`**: portable, se ejecuta sin instalar.
 
 `npm run dist:dir` genera solo la aplicación desempaquetada (`release/win-unpacked`),
 útil para comprobar el contenido sin instalar. Los ejecutables no se versionan:
@@ -660,13 +716,13 @@ el fichero que bajaste es el que se publicó:
 
 ```powershell
 # 1) Huella del fichero descargado
-Get-FileHash "Opengravity-Setup-0.3.0.exe" -Algorithm SHA256
+Get-FileHash "Opengravity-Setup-0.3.1.exe" -Algorithm SHA256
 
 # 2) Compárala con la que se publicó junto a la release
 Get-Content SHA256SUMS.txt
 
 # 3) Si coincide, quita la marca de «descargado de internet»
-Unblock-File "Opengravity-Setup-0.3.0.exe"
+Unblock-File "Opengravity-Setup-0.3.1.exe"
 ```
 
 Si la huella no coincide, no lo instales: no es el fichero publicado. Y si

@@ -2,6 +2,52 @@
 
 All notable changes to Opengravity are documented here.
 
+## [0.3.1] — 2026-11-27
+
+### Fixed
+
+- **Sessions persist again.** 0.3.0 wrapped eight session-store writes in
+  `enColaTienda` without defining it; the `ReferenceError`s were swallowed by
+  best-effort catches, so no session was created, renamed, deleted or saved.
+  A tested FIFO queue (`electron/session-queue.cjs`) now backs those writes.
+- An aborted turn keeps the user message, Stop cancels subagents, and no
+  `task:wake` fires after an abort.
+- A provider response with `application/json` where a stream was expected now
+  fails with a clear error instead of producing an empty turn.
+- `memory.json` corruption is copied to `.corrupt-<date>` before starting
+  empty; memory and trajectory writes are atomic.
+- Context budgeting uses one formula; thinking blocks are trimmed and the last
+  pass keeps `tool_call`/`tool_result` pairs together.
+- The agent identifies itself as Opengravity, not another product.
+
+### Security
+
+- The security monitor inspects every string argument (all aliases included),
+  and hooks normalize `cmd`/`CommandLine` before permissions and execution.
+- CLI permission prefixes no longer match through `&&`, `||`, `|`,
+  redirections, `cmd /c` or `sh -c`; `env`/`timeout`/`nice` are unwrapped.
+- MCP plugins receive only their saved environment, filtered of variables that
+  load code (`NODE_OPTIONS`, `PATH`, `LD_PRELOAD`…); the probe uses the saved
+  plugin too.
+- WebViews only attach `http(s)`/`about:blank`, guest navigation to `file://` is
+  blocked, and browser permissions are denied except clipboard writes.
+
+### Build
+
+- `LICENSE` is included in `build.files`.
+- `verify:release` compiles `src/` and compares it with `dist/`, checks `LICENSE`
+  inside the asar and validates every `asarUnpack` entry.
+- `npm run dist:sin-admin` packages NSIS installers without administrator
+  rights, using the same static uninstaller extraction electron-builder uses on
+  macOS.
+- CI runs the suite on Linux as well (typecheck + tests).
+
+## [0.3.0] — 2026-11-20
+
+Security and reliability release: path and sandbox hardening, MCP permissions,
+browser proxy with pinned connections, atomic JSONL storage, LSP/rename fixes
+and a 601-test suite.
+
 ## [0.2.0] — 2026-11-19
 
 ### Added
