@@ -2,7 +2,7 @@
 
 All notable changes to Opengravity are documented here.
 
-## [0.3.1] — 2026-11-27
+## [0.3.1] — 2026-11-30
 
 ### Added
 

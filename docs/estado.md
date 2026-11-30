@@ -7,7 +7,7 @@ ejecutado (tres ficheros, terminal, subagente y revert) y **620 pruebas en verde
 (2026-11-30).
 La firma no se paga: se publica la huella SHA-256 de cada ejecutable.
 
-> **Aviso del 2026-11-27.** La 0.3.0 (20/11) **no guardaba sesiones**: el commit
+> **Aviso del 2026-11-30.** La 0.3.0 (20/11) **no guardaba sesiones**: el commit
 > `6f43334` llamaba a `enColaTienda` sin definirla y los `catch` lo silenciaban.
 > La **0.3.1** lo corrige (cola probada en `electron/session-queue.cjs`) y sale
 > con número propio para que el actualizador la ofrezca. Ver
@@ -37,7 +37,7 @@ OK   el asar incluye LICENSE (MIT)
 OK   desempaquetado correcto: electron/sandbox-run.cs
 OK   desempaquetado correcto: electron/sandbox-win.ps1
 OK   desempaquetado correcto: electron/decrypt-keys.cjs
-OK   release/Opengravity-Setup-0.3.1.exe (96625 KB) es posterior al asar
+OK   release/Opengravity-Setup-0.3.1.exe (96624 KB) es posterior al asar
 AVISO release/Opengravity-Setup-0.3.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
 OK   release/Opengravity-0.3.1.exe (88420 KB) es posterior al asar
 AVISO release/Opengravity-0.3.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
