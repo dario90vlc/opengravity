@@ -223,3 +223,37 @@ abierto.
   2.36.0, `[AuthBootstrap] … #t=REDACTED`, arranque del LS).
 - Baseline: `docs/analysis/paridad-funcional.md`, `paridad-en-vivo.md`,
   `clonacion.md`, `agente-cascade.md` y `docs/orquestacion.md`.
+
+---
+
+## 8. Fase 1 implementada (2026-11-30)
+
+Lo aplicado en Opengravity, medido en vivo con CDP sobre la app instalada:
+
+- **Barra de título**: 30 px, `padding: 0 6px 0 11px`, `gap: 2px`; botones de
+  24 px, padding 8, radio 6, 14/20 peso 350. Coincide con la medición.
+- **Menús**: panel de 225 px en y=31, padding 4/0, radio 4, z-index 8000, filas
+  de 32 px con padding 12 y atajo a 12 px al 50 %. Contenido alineado:
+  `Version` + `Check for Updates`; `New Conversation`/`Create Project`/
+  `Command Palette`; `Zoom In`/`Zoom Out`/`Reset Zoom`;
+  `Minimize`/`Maximize`/`Close`.
+- **Composer**: pastillas de ubicación, proyecto y rama (14/20). Ubicación
+  150,2×28 frente a 144 del original y rama 74,4 frente a 71,2: la diferencia es
+  de métricas de fuente (Google Sans Flex no se distribuye). El menú de
+  ubicación mide 260×93,1 frente a 94,1.
+- **Work in a New Worktree**: crea un worktree con prefijo `worktree-`, cambia
+  el workspace y no toca el checkout. El handler no se ha ejecutado en vivo para
+  no crear un worktree en el repositorio del usuario; la creación de worktrees
+  sí tiene pruebas unitarias.
+- **Plugins** sustituye a Extensions; instancia única por perfil; los mensajes
+  de error de proveedor se redactan antes de llegar a la UI.
+
+Pendiente de esta fase o de la siguiente:
+
+- Presets `Turbo Default` y `Auto`: la semántica del motor sigue siendo la
+  actual; no se renombran hasta implementar la diferencia real.
+- Menú de modelo y sustitución voz/envío del composer: no replicados; Voice mode
+  (Gemini Live) queda fuera de alcance.
+- El menú Workspace mide 230,8 px frente a 225 por el ancho de la fuente.
+- El worktree del usuario no se probó de extremo a extremo en vivo.
+

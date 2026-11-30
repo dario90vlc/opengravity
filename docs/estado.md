@@ -4,7 +4,7 @@
 Todo lo que estaba abierto tiene prueba: acceso a ficheros confinado, paridad
 visual medida contra el original, historial de git limpio, un encargo completo
 ejecutado (tres ficheros, terminal, subagente y revert) y **620 pruebas en verde**
-(2026-11-27).
+(2026-11-30).
 La firma no se paga: se publica la huella SHA-256 de cada ejecutable.
 
 > **Aviso del 2026-11-27.** La 0.3.0 (20/11) **no guardaba sesiones**: el commit
@@ -37,9 +37,9 @@ OK   el asar incluye LICENSE (MIT)
 OK   desempaquetado correcto: electron/sandbox-run.cs
 OK   desempaquetado correcto: electron/sandbox-win.ps1
 OK   desempaquetado correcto: electron/decrypt-keys.cjs
-OK   release/Opengravity-Setup-0.3.1.exe (96621 KB) es posterior al asar
+OK   release/Opengravity-Setup-0.3.1.exe (96625 KB) es posterior al asar
 AVISO release/Opengravity-Setup-0.3.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
-OK   release/Opengravity-0.3.1.exe (88416 KB) es posterior al asar
+OK   release/Opengravity-0.3.1.exe (88420 KB) es posterior al asar
 AVISO release/Opengravity-0.3.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
 OK   7 fuentes con assets/fonts/OFL.txt al lado
 OK   huellas SHA-256 escritas en release/SHA256SUMS.txt (2 ficheros)
@@ -68,7 +68,7 @@ necesita: `npm run dist`).
 | Cosa | Cómo se comprobó |
 |---|---|
 | Compila | `npm run build`, sin errores |
-| Pruebas | 620 casos, 0 fallos (2026-11-27) |
+| Pruebas | 620 casos, 0 fallos (2026-11-30) |
 | El paquete lleva el código actual | 234 ficheros comparados byte a byte contra el disco (`npm run verify:release`) |
 | Actualizador | `electron-updater` con comprobación de versión, progreso y verificación SHA-256 |
 | El cierre mata sus procesos | Un hijo real de 10 minutos murió y se confirmó antes de devolver el control, en 86 ms |
@@ -80,6 +80,7 @@ necesita: `npm run dist`).
 | Un encargo completo funciona | 3 ficheros, terminal con salida real, subagente y revert (2026-11-19) |
 | El binario empaquetado arranca y funciona | `release/win-unpacked/Opengravity.exe`: árbol de ficheros, Monaco, xterm, KaTeX y ajustes, sin errores (2026-11-19) |
 | Instalador y desinstalador | Instalación silenciosa por usuario, arranque con ventana, desinstalación silenciosa (directorio y registro fuera) y reinstalación de la 0.3.1 (2026-11-27) |
+| Paridad de shell con 2.36 | Barra de menús, menús de ventana y pastillas de contexto medidas con CDP contra Antigravity 2.36 (2026-11-30); diferencias anotadas en `docs/analysis/antigravity-2.36.md` |
 
 ---
 

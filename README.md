@@ -64,6 +64,14 @@ the same.
   never created, renamed, deleted or saved. A tested FIFO queue now backs them.
 - **Stop closes the turn.** The user message survives an abort, subagents are
   cancelled, and no wake-up fires after Stop.
+- **Window menus**, measured against 2.36: version and update check, new
+  conversation, create project, command palette, zoom and window controls.
+- **Composer context pills**: where the agent runs, the current project and the
+  git branch, with **Work in a New Worktree** to keep the checkout untouched.
+- **Permissions screens** for global preset, per-tool rules and network access.
+- **Plugins** is the new name for Extensions in the sidebar.
+- **One instance per profile**: a second launch focuses the open window instead
+  of running against the same settings.
 - **Security monitor.** It reads every string argument, and hooks normalize the
   `cmd`/`CommandLine` aliases before permissions, diff and execution.
 - **CLI permission rules** no longer match through `&&`, `||`, `|`, redirections,
@@ -344,9 +352,11 @@ command and arguments.
 | `Ctrl+Enter` | Send message |
 | `Ctrl+N` | New conversation |
 | `Ctrl+M` | Model selector |
+| `Ctrl+Shift+P` | Command palette |
+| `Ctrl+.` | Branch and worktree menu |
 | `Ctrl+\`` | Terminal |
 | `Ctrl+F` | Find in page (browser) |
-| `/` | Command palette |
+| `/` | Slash commands |
 | `@` | Mention a file |
 | `Ctrl+S` | Save (editor) |
 | `Ctrl+Space` | Autocomplete |
@@ -560,6 +570,17 @@ capacidades son las mismas.
   sesión. Ahora hay una cola FIFO con pruebas.
 - **Stop cierra el turno.** El mensaje del usuario sobrevive al aborto, los
   subagentes se cancelan y no se despierta ningún turno tras un Stop.
+- **Menús de ventana**, medidos contra la 2.36: versión y búsqueda de
+  actualizaciones, conversación nueva, crear proyecto, paleta de comandos, zoom
+  y controles de ventana.
+- **Pastillas de contexto del composer**: dónde corre el agente, el proyecto
+  actual y la rama de git, con **Work in a New Worktree** para no tocar el
+  checkout.
+- **Pantallas de permisos**: preset global, reglas por herramienta y acceso a
+  red.
+- **Plugins** sustituye a Extensiones en la barra lateral.
+- **Una sola instancia por perfil**: un segundo lanzamiento enfoca la ventana
+  abierta en vez de correr sobre los mismos ajustes.
 - **Monitor de seguridad.** Lee todos los argumentos de texto, y los hooks
   normalizan los alias `cmd`/`CommandLine` antes de permisos, diff y ejecución.
 - **Permisos del CLI**: una regla de prefijo ya no cruza `&&`, `||`, `|`,
@@ -835,9 +856,11 @@ comando y los argumentos de cada servidor.
 | `Ctrl+Enter` | Enviar mensaje |
 | `Ctrl+N` | Nueva conversación |
 | `Ctrl+M` | Selector de modelo |
+| `Ctrl+Shift+P` | Paleta de comandos |
+| `Ctrl+.` | Menú de rama y worktree |
 | `Ctrl+\`` | Terminal |
 | `Ctrl+F` | Buscar en página (navegador) |
-| `/` | Paleta de comandos |
+| `/` | Comandos con barra |
 | `@` | Mencionar fichero |
 | `Ctrl+S` | Guardar (editor) |
 | `Ctrl+Space` | Autocompletado |

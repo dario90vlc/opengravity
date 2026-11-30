@@ -4,6 +4,19 @@ All notable changes to Opengravity are documented here.
 
 ## [0.3.1] — 2026-11-27
 
+### Added
+
+- Window menu bar measured against Antigravity 2.36: version and update check,
+  new conversation, create project, command palette, zoom and window controls.
+- Composer context pills for runtime location, project and git branch, with
+  **Work in a New Worktree** (isolated copy, checkout untouched).
+- One instance per profile: a second launch focuses the open window.
+- Command palette on `Ctrl+Shift+P`; `Ctrl+.` opens the branch/worktree menu.
+
+### Changed
+
+- **Extensions** is now **Plugins** in the sidebar, matching 2.36.
+
 ### Fixed
 
 - **Sessions persist again.** 0.3.0 wrapped eight session-store writes in
