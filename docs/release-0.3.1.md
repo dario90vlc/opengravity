@@ -1,8 +1,12 @@
 # Publicar Opengravity 0.3.1
 
-Estado: **listo para publicar**. Artefactos construidos el 2026-11-30 desde el
-commit `503d531` (tag local `v0.3.1`), con `npm test` en 620/620 y
-`npm run verify:release` en «entregable, con lo avisado».
+Estado: **publicada** el 2026-11-30:
+<https://github.com/dario90vlc/opengravity/releases/tag/v0.3.1>
+
+Commit `eeee262` (tag `v0.3.1`), `npm test` en 620/620 y
+`npm run verify:release` en «entregable, con lo avisado». Los commits y el tag
+están pusheados, y la release tiene los cinco assets con los SHA-256 de abajo
+(comprobados contra los `digest` de GitHub).
 
 ## Ficheros que se suben a la release
 
@@ -16,16 +20,15 @@ commit `503d531` (tag local `v0.3.1`), con `npm test` en 620/620 y
 
 No se suben los artefactos antiguos de 0.2.0/0.3.0 que siguen en `release/`.
 
-## Pasos
+## Pasos (hechos)
 
-1. **Push de los commits y del tag** (hoy son locales): `git push` y
-   `git push origin v0.3.1`. No se ha pusheado nada desde esta sesión.
-2. Crear la release de GitHub con el tag `v0.3.1` y subir los cinco ficheros de
-   la tabla. `latest.yml` debe ir en la release: es lo que consulta la app para
-   actualizarse.
-3. Comprobar después de subir que el `sha512`/`size` de `latest.yml` siguen
-   coincidiendo con el Setup (no regenerar artefactos después).
-4. Verificación local antes de anunciar:
+1. **Push de los commits y del tag**: `main` en `eeee262`, tag `v0.3.1`
+   empujado a `origin`.
+2. **Release de GitHub** creada como borrador, assets subidos y publicada.
+   `latest.yml` viaja en la release: es lo que consulta la app para actualizarse.
+3. Comprobado después de subir: el `sha512`/`size` de `latest.yml` coinciden con
+   el Setup, y los `digest` de GitHub coinciden con `SHA256SUMS.txt`.
+4. Verificación local:
 
    ```bash
    npm run verify:release
