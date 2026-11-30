@@ -103,6 +103,7 @@ contextBridge.exposeInMainWorld('api', {
   gitUnstage: (paths) => ipcRenderer.invoke('git:unstage', paths),
   gitCommit: (message) => ipcRenderer.invoke('git:commit', message),
   gitBranches: () => ipcRenderer.invoke('git:branches'),
+  gitWorktree: (payload) => ipcRenderer.invoke('git:worktree', payload),
   gitCheckout: (branch) => ipcRenderer.invoke('git:checkout', branch),
   gitLog: (payload) => ipcRenderer.invoke('git:log', payload),
   gitDiffHunks: (payload) => ipcRenderer.invoke('git:diff-hunks', payload),

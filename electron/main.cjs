@@ -16,6 +16,25 @@
  */
 
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, protocol, net, safeStorage, session } = require('electron');
+
+/*
+ * Una sola instancia por perfil. Dos procesos sobre el mismo userData comparten
+ * preferencias, sesiones y terminales, y el segundo puede pisar lo que el
+ * primero tenía abierto. Si el bloqueo no se obtiene, esta instancia se cierra
+ * antes de registrar canales; la primera recibe `second-instance` y se trae al
+ * frente.
+ */
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  return;
+}
+
+app.on('second-instance', () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+});
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
 const os = require('node:os');
@@ -3102,7 +3121,7 @@ async function aplicarBarraDeTitulo() {
       })()`,
     );
     if (fondo && simbolo) {
-      mainWindow.setTitleBarOverlay({ color: fondo, symbolColor: simbolo, height: 35 });
+      mainWindow.setTitleBarOverlay({ color: fondo, symbolColor: simbolo, height: 30 });
       return { fondo, simbolo };
     }
   } catch {
@@ -3126,7 +3145,7 @@ function createWindow() {
     titleBarStyle: 'hidden',
     // Los botones de ventana los dibuja el sistema (como el original): el color
     // se sincroniza con el tema en aplicarBarraDeTitulo().
-    ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: '#111114', symbolColor: '#eaebf1', height: 35 } }),
+    ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: '#111114', symbolColor: '#eaebf1', height: 30 } }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -3270,6 +3289,7 @@ ipcMain.handle('app:state', async () => {
 
   return {
     cwd: state.cwd,
+    version: app.getVersion(),
     project: state.project,
     projects: [...state.projects].sort((a, b) => String(b.lastUsed).localeCompare(String(a.lastUsed))),
     providerId: state.providerId,
@@ -3354,6 +3374,12 @@ let catalogoProveedores = { at: 0, valor: null };
 const CATALOGO_TTL_MS = 20_000;
 
 /** Texto corto y legible para la UI a partir del error de un proveedor. */
+/** Texto de error listo para UI o log, sin secretos evidentes. */
+function mensajeSeguro(error) {
+  const texto = error instanceof Error ? error.message : String(error);
+  return redactarSecretos(texto).texto;
+}
+
 function resumirErrorProveedor(mensaje) {
   const texto = String(mensaje ?? '').trim();
   const json = texto.match(/\{[\s\S]*\}/);
@@ -3362,13 +3388,13 @@ function resumirErrorProveedor(mensaje) {
       const data = JSON.parse(json[0]);
       const detalle = data?.error?.message ?? data?.message;
       if (typeof detalle === 'string' && detalle.trim().length > 0) {
-        return detalle.trim().slice(0, 160).replace(/[.\s]+$/, '');
+        return redactarSecretos(detalle.trim().slice(0, 160).replace(/[.\s]+$/, '')).texto;
       }
     } catch {
       // no era JSON: se recorta el texto tal cual
     }
   }
-  return texto.replace(/^\[\w+\]\s*/, '').slice(0, 160).replace(/[.\s]+$/, '');
+  return redactarSecretos(texto.replace(/^\[\w+\]\s*/, '').slice(0, 160).replace(/[.\s]+$/, '')).texto;
 }
 
 /** Invalida el catálogo cacheado (cambio de clave, URL o preferencias). */
@@ -3652,6 +3678,49 @@ ipcMain.handle('workspace:set', async (_event, target) => {
 });
 
 /** Abre el diálogo de selección de fichero. */
+/**
+ * Crea un worktree del proyecto abierto y cambia el workspace a él.
+ *
+ * Es la acción «Work in a New Worktree» del composer: una copia de trabajo con
+ * su propia rama, sin tocar el checkout del usuario. Reutiliza el mismo
+ * mecanismo que los subagentes; solo cambia el prefijo de la rama.
+ */
+ipcMain.handle('git:worktree', async (_event, payload) => {
+  if (state.busy || cargandoSesion || revirtiendo) {
+    return { ok: false, error: 'espera a que el agente termine' };
+  }
+  if (!state.cwd) return { ok: false, error: 'no hay proyecto abierto' };
+
+  const nombre = String(payload?.name ?? '').trim() || 'trabajo';
+  const creado = await worktreeMod.crear(state.cwd, nombre, { prefijo: 'worktree' });
+  if (!creado.ok) return { ok: false, error: creado.motivo };
+
+  remoteProject.cerrar();
+  if (state.remote?.direct) await sshfs.desmontar(state.remote.drive);
+  state.remote = null;
+  state.cwd = creado.ruta;
+  state.project = creado.ruta;
+  olvidarRaices();
+  registrarRaiz(state.cwd);
+  registrarProyecto(state.cwd);
+  terminalCwd = null;
+  await cerrarPlugins();
+  await actualizarProyectoDeSesion(state.project);
+
+  try {
+    await saveSettings();
+  } catch {
+    // el workspace ya está activo; guardar es best-effort
+  }
+  return {
+    ok: true,
+    cwd: state.cwd,
+    branch: creado.rama,
+    path: creado.ruta,
+    projects: state.projects,
+  };
+});
+
 ipcMain.handle('dialog:open-file', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     properties: ['openFile'],
@@ -6976,7 +7045,7 @@ ipcMain.handle('chat:send', async (event, payload) => {
 
   if (plugins.nuevo) {
     for (const error of plugins.errores) {
-      send({ type: 'error', message: `Plugin ${error.nombre}: ${error.message}` });
+      send({ type: 'error', message: `Plugin ${error.nombre}: ${mensajeSeguro(error.message)}` });
     }
   }
 
@@ -7473,7 +7542,7 @@ ipcMain.handle('chat:send', async (event, payload) => {
     }
     return { ok: true, sessionId: state.sessionId };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = mensajeSeguro(error);
     if (abortSolicitado && controller.signal.aborted) {
       await conservarEntradaAbortada(entradaDelTurno);
       send({ type: 'aborted', sessionId: state.sessionId });
@@ -7510,7 +7579,7 @@ ipcMain.handle('chat:send', async (event, payload) => {
     // El try interno cubre el bucle; esto cubre fallos de preparación
     // (proveedor desconocido, sesión, plugins). Sin esto el invoke se rechaza
     // y la UI se queda sin burbuja de error.
-    const message = error instanceof Error ? error.message : String(error);
+    const message = mensajeSeguro(error);
     if (!event.sender.isDestroyed()) {
       event.sender.send('chat:event', { type: 'error', message });
     }

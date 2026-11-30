@@ -46,7 +46,7 @@ async function esRepoGit(cwd) {
 }
 
 /** Nombre de rama seguro a partir de un nombre libre. */
-function ramaDe(nombre) {
+function ramaDe(nombre, prefijo = 'subagente') {
   const limpio = String(nombre ?? '')
     .toLowerCase()
     .normalize('NFD')
@@ -54,7 +54,7 @@ function ramaDe(nombre) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40);
-  return `subagente-${limpio.length > 0 ? limpio : 'tarea'}`;
+  return `${prefijo}-${limpio.length > 0 ? limpio : 'tarea'}`;
 }
 
 /**
@@ -63,11 +63,11 @@ function ramaDe(nombre) {
  * Devuelve `{ ok, ruta, rama }` o `{ ok: false, motivo }`. Si ya existe uno con
  * ese nombre se le añade un sufijo, para no chocar con una ejecución anterior.
  */
-async function crear(cwd, nombre) {
+async function crear(cwd, nombre, opciones = {}) {
   const comprobacion = await esRepoGit(cwd);
   if (!comprobacion.ok) return { ok: false, motivo: comprobacion.motivo };
 
-  const base = ramaDe(nombre);
+  const base = ramaDe(nombre, opciones.prefijo ?? 'subagente');
   const raiz = join(cwd, '.worktrees');
 
   let rama = base;
