@@ -21,49 +21,39 @@
           <div class="menu">
             <button class="titlebar__menuitem" data-menu="app">Opengravity</button>
             <div class="menu__panel" data-panel="app" hidden>
-              <button class="menu__item" data-action="settings">Ajustes…</button>
-              <button class="menu__item" data-action="settings-models">Modelos…</button>
-              <div class="menu__sep"></div>
-              <button class="menu__item" data-action="devtools">Herramientas de desarrollo</button>
-              <div class="menu__sep"></div>
-              <button class="menu__item" data-action="close">Salir</button>
+              <div class="menu__item menu__item--info" id="menu-version">Version 0.3.1</div>
+              <button class="menu__item" data-action="check-updates">Check for Updates</button>
             </div>
           </div>
 
           <div class="menu">
             <button class="titlebar__menuitem" data-menu="workspace">Workspace</button>
             <div class="menu__panel" data-panel="workspace" hidden>
-              <button class="menu__item" data-action="open-workspace">Abrir carpeta…</button>
-              <button class="menu__item" data-action="reload">Recargar</button>
-              <div class="menu__sep"></div>
-              <button class="menu__item" data-action="settings-models">Modelos…</button>
-              <button class="menu__item" data-action="settings">Ajustes…</button>
+              <button class="menu__item" data-action="new-conversation">
+                New Conversation<span class="menu__shortcut">Ctrl+N</span>
+              </button>
+              <button class="menu__item" data-action="create-project">Create Project</button>
+              <button class="menu__item" data-action="command-palette">
+                Command Palette<span class="menu__shortcut">Ctrl+Shift+P</span>
+              </button>
             </div>
           </div>
 
           <div class="menu">
             <button class="titlebar__menuitem" data-menu="view">View</button>
             <div class="menu__panel" data-panel="view" hidden>
-              <button class="menu__item" data-action="toggle-sidebar">Mostrar u ocultar barra lateral</button>
-              <button class="menu__item" data-action="search">Buscar conversaciones</button>
-              <div class="menu__sep"></div>
-              <button class="menu__item" data-action="settings-appearance">Apariencia…</button>
-              <button class="menu__item" data-action="settings-notifications">Notificaciones…</button>
+              <button class="menu__item" data-action="zoom-in">Zoom In</button>
+              <button class="menu__item" data-action="zoom-out">Zoom Out</button>
+              <button class="menu__item" data-action="zoom-reset">Reset Zoom</button>
             </div>
           </div>
 
           <div class="menu">
             <button class="titlebar__menuitem" data-menu="window">Window</button>
             <div class="menu__panel" data-panel="window" hidden>
-              <button class="menu__item" data-action="minimize">Minimizar</button>
-              <button class="menu__item" data-action="toggle-maximize">Maximizar o restaurar</button>
-              <button class="menu__item" data-action="close">Cerrar</button>
-              <div class="menu__sep"></div>
-              <button class="menu__item" data-action="zoom-in">Acercar</button>
-              <button class="menu__item" data-action="zoom-out">Alejar</button>
-              <button class="menu__item" data-action="zoom-reset">Tamaño real</button>
-              <div class="menu__sep"></div>
-              <button class="menu__item" data-action="devtools">Herramientas de desarrollo</button>
+              <button class="menu__item" data-action="minimize">Minimize</button>
+              <button class="menu__item" data-action="toggle-maximize">Maximize</button>
+              <button class="menu__item" data-action="close">Close</button>
             </div>
           </div>
         </nav>
@@ -301,7 +291,7 @@
 
             <div class="overview-panel__list" id="overview-list">
 
-              <!-- Medido: Review y Extensions llevan un div
+              <!-- Medido: Review y Plugins llevan un div
 
                    con ml-auto al final; Files y Terminal llevan la etiqueta con flex-1. -->
 
@@ -327,7 +317,7 @@
 
               <button class="overview-row" data-panel="plugins" data-testid="overview-panel-row-plugins"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-383.23l36.92-15.85q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-36.92-15.23V-715.38q0-4.23-2.5-6.73t-6.35-2.5H534.92l-7.31-51.08q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92l-7.31,51.08H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-347q48-1.54 82.27-33.58t34.27-80.58q0-45.62-34.46-78.12T140-575.69V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z"></path></svg>
 
-                <span class="overview-row__label">Extensions</span>
+                <span class="overview-row__label">Plugins</span>
 
                 <span class="overview-row__trailing">
 
@@ -429,7 +419,7 @@
 
               <section class="overview-section" data-view="plugins" hidden>
 
-                <h3 class="overview-section__title">Extensions</h3>
+                <h3 class="overview-section__title">Plugins</h3>
 
                 <div id="overview-plugins"></div>
 
@@ -455,11 +445,23 @@
               </div>
               <form class="composer__inner" id="composer-form">
                 <div class="composer__project-row" id="composer-project-row" data-testid="input-box-bottom-toolbar">
-                  <button type="button" class="pill" id="btn-project-selector-inline" data-testid="project-selector-trigger" aria-label="Select project, current: No Project" aria-haspopup="menu" aria-expanded="false">
-                    <span data-icon="project"></span>
-                    <span id="project-inline-label">No Project</span>
-                    <span class="pill__chevron" data-icon="chevronDown"></span>
-                  </button>
+                  <div class="composer__context">
+                    <button type="button" class="pill pill--context" id="btn-location" data-testid="location-selector-trigger" aria-label="Where the agent runs, current: This Computer" aria-haspopup="menu" aria-expanded="false">
+                      <span data-icon="computer"></span>
+                      <span id="location-label">This Computer</span>
+                      <span class="pill__chevron" data-icon="chevronDown"></span>
+                    </button>
+                    <button type="button" class="pill pill--context" id="btn-project-selector-inline" data-testid="project-selector-trigger" aria-label="Select project, current: No Project" aria-haspopup="menu" aria-expanded="false">
+                      <span data-icon="project"></span>
+                      <span id="project-inline-label">No Project</span>
+                      <span class="pill__chevron" data-icon="chevronDown"></span>
+                    </button>
+                    <button type="button" class="pill pill--context pill--branch" id="btn-branch" data-testid="branch-pill-trigger" aria-label="Branch, current: main" aria-haspopup="menu" aria-expanded="false" hidden>
+                      <span data-icon="branch"></span>
+                      <span id="branch-label">main</span>
+                      <span class="pill__chevron" data-icon="chevronDown"></span>
+                    </button>
+                  </div>
                 </div>
                 <div class="composer__card">
                 <div class="composer__attachments" id="composer-attachments" hidden></div>

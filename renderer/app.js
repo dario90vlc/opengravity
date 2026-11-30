@@ -492,6 +492,200 @@ function cerrarProjectMenu() {
   document.getElementById('btn-project-selector-inline')?.setAttribute('aria-expanded', 'false');
 }
 
+// ---------------------------------------------------------------------------
+// Contexto del composer: ubicación y rama
+// ---------------------------------------------------------------------------
+
+let menuComposer = null;
+
+/** Cierra el menú de ubicación o rama del composer. */
+function cerrarMenuComposer() {
+  if (menuComposer) {
+    menuComposer.remove();
+    menuComposer = null;
+  }
+  document.getElementById('btn-location')?.setAttribute('aria-expanded', 'false');
+  document.getElementById('btn-branch')?.setAttribute('aria-expanded', 'false');
+}
+
+/** Una fila de los menús del composer. */
+function filaDeMenuComposer({ icono, titulo, descripcion, check, accion, alto }) {
+  const fila = document.createElement('button');
+  fila.type = 'button';
+  fila.className = 'composer-menu__row' + (alto ? ' composer-menu__row--tall' : '');
+  fila.dataset.accion = accion;
+
+  const linea = document.createElement('span');
+  linea.className = 'composer-menu__title';
+  if (icono) {
+    const ic = document.createElement('span');
+    ic.innerHTML = window.Icon(icono, 16);
+    linea.append(ic);
+  }
+  const etiqueta = document.createElement('span');
+  etiqueta.textContent = titulo;
+  linea.append(etiqueta);
+  if (check) {
+    const ch = document.createElement('span');
+    ch.className = 'composer-menu__check';
+    ch.innerHTML = window.Icon('check', 16);
+    linea.append(ch);
+  }
+  fila.append(linea);
+
+  if (descripcion) {
+    const desc = document.createElement('span');
+    desc.className = 'composer-menu__desc';
+    desc.textContent = descripcion;
+    fila.append(desc);
+  }
+  return fila;
+}
+
+/** Abre el menú de ubicación o de rama encima de su píldora. */
+function abrirMenuComposer(tipo, ancla) {
+  if (!ancla) return;
+  if (menuComposer?.dataset.tipo === tipo) {
+    cerrarMenuComposer();
+    return;
+  }
+  cerrarMenuComposer();
+
+  const rect = ancla.getBoundingClientRect();
+  const panel = document.createElement('div');
+  panel.className = 'composer-menu';
+  panel.dataset.tipo = tipo;
+  panel.style.left = `${Math.round(rect.left)}px`;
+  panel.style.bottom = `${Math.round(window.innerHeight - rect.top + 4)}px`;
+  panel.style.width = tipo === 'ubicacion' ? '260px' : '265px';
+
+  if (tipo === 'ubicacion') {
+    const remoto = Boolean(ui.remoteWorkspace);
+    const etiqueta = ui.remoteWorkspace?.label || ui.remoteWorkspace?.host || 'This Computer';
+    panel.append(
+      filaDeMenuComposer({
+        icono: 'computer',
+        titulo: etiqueta,
+        descripcion: remoto ? 'Runs on the SSH host' : 'Runs on this machine',
+        check: !remoto,
+        accion: 'local',
+        alto: true,
+      }),
+    );
+    const sep = document.createElement('div');
+    sep.className = 'composer-menu__sep';
+    panel.append(sep);
+    panel.append(filaDeMenuComposer({ icono: 'terminal', titulo: 'SSH Host', accion: 'ssh' }));
+  } else {
+    const repo = nombreProyecto(ui.project);
+    const cabecera = document.createElement('div');
+    cabecera.className = 'composer-menu__header';
+    cabecera.textContent = repo || 'Sin repositorio';
+    panel.append(cabecera);
+    panel.append(
+      filaDeMenuComposer({
+        icono: 'branch',
+        titulo: ancla.dataset.branch || 'main',
+        check: true,
+        accion: 'rama',
+      }),
+    );
+    const sep = document.createElement('div');
+    sep.className = 'composer-menu__sep';
+    panel.append(sep);
+    panel.append(
+      filaDeMenuComposer({
+        icono: 'branch',
+        titulo: 'Work in a New Worktree',
+        descripcion: 'Keeps your checkout untouched',
+        accion: 'worktree',
+        alto: true,
+      }),
+    );
+  }
+
+  panel.addEventListener('click', (event) => {
+    const fila = event.target.closest?.('[data-accion]');
+    if (!fila) return;
+    const accion = fila.dataset.accion;
+    cerrarMenuComposer();
+    if (accion === 'ssh') {
+      window.SettingsUI.open('ssh');
+      return;
+    }
+    if (accion === 'worktree') {
+      void crearWorktreeDesdeComposer();
+    }
+  });
+
+  document.body.append(panel);
+  menuComposer = panel;
+  ancla.setAttribute('aria-expanded', 'true');
+}
+
+/** Crea un worktree del proyecto y cambia el workspace a él. */
+async function crearWorktreeDesdeComposer() {
+  const rama = document.getElementById('branch-label')?.textContent?.trim() || 'trabajo';
+  try {
+    const resultado = await window.api.gitWorktree({ name: rama });
+    if (!resultado?.ok) {
+      addNotice(resultado?.error ?? 'No se pudo crear el worktree.', 'error');
+      return;
+    }
+    ui.cwd = resultado.cwd;
+    ui.project = resultado.cwd;
+    await cargarProyectos();
+    reflejarProyecto(resultado.cwd);
+    await refreshConversations();
+    await loadFileIndex();
+    await refreshGit();
+    actualizarContextoComposer();
+    addNotice(`Worktree creado en la rama ${resultado.branch}.`, 'info');
+  } catch (error) {
+    addNotice(`No se pudo crear el worktree: ${error?.message ?? error}`, 'error');
+  }
+}
+
+/** Pinta ubicación y rama en las píldoras del composer. */
+function actualizarContextoComposer(estado) {
+  const locationLabel = document.getElementById('location-label');
+  const locationBtn = document.getElementById('btn-location');
+  const remoto = ui.remoteWorkspace;
+  const etiqueta = remoto?.label || remoto?.host || 'This Computer';
+  if (locationLabel) locationLabel.textContent = etiqueta;
+  locationBtn?.setAttribute('aria-label', `Where the agent runs, current: ${etiqueta}`);
+
+  const projectBtn = document.getElementById('btn-project-selector-inline');
+  const nombreP = ui.project ? nombreProyecto(ui.project) : 'No Project';
+  projectBtn?.setAttribute('aria-label', `Select project, current: ${nombreP}`);
+
+  const branchBtn = document.getElementById('btn-branch');
+  const branchLabel = document.getElementById('branch-label');
+  if (!branchBtn || !branchLabel) return;
+
+  const aplicar = (gitEstado) => {
+    if (gitEstado?.ok && typeof gitEstado.branch === 'string' && gitEstado.branch.length > 0) {
+      branchLabel.textContent = gitEstado.branch;
+      branchBtn.dataset.branch = gitEstado.branch;
+      branchBtn.title = `${nombreP} · ${gitEstado.branch} (Ctrl+.)`;
+      branchBtn.hidden = false;
+    } else {
+      branchBtn.hidden = true;
+    }
+  };
+
+  if (estado !== undefined) {
+    aplicar(estado);
+    return;
+  }
+  window.api
+    .gitStatus()
+    .then(aplicar)
+    .catch(() => {
+      branchBtn.hidden = true;
+    });
+}
+
 /** Proyectos registrados, de más reciente a más antiguo. */
 function proyectosRecientes() {
   return (ui.projects ?? [])
@@ -832,6 +1026,34 @@ async function runMenuAction(action) {
   closeMenus();
 
   switch (action) {
+    case 'new-conversation':
+      await newConversation();
+      break;
+    case 'create-project': {
+      const resultado = await window.api.createProject();
+      if (!resultado) break;
+      if (resultado.ok === false) {
+        addNotice(resultado.error ?? 'No se pudo crear el proyecto.', 'error');
+        break;
+      }
+      ui.cwd = resultado.cwd;
+      await cargarProyectos();
+      reflejarProyecto(resultado.project ?? resultado.cwd);
+      await refreshConversations();
+      await refreshGit();
+      actualizarContextoComposer();
+      break;
+    }
+    case 'command-palette':
+      openPalette();
+      break;
+    case 'check-updates':
+      try {
+        await window.api.checkUpdates();
+      } catch {
+        // la UI recibe el estado del actualizador por eventos
+      }
+      break;
     case 'open-workspace':
       await changeWorkspace();
       break;
@@ -5618,12 +5840,23 @@ function initQuickFixes() {
   }
 
   document.addEventListener('keydown', (event) => {
-    // Ctrl+. es el atajo habitual de «acciones de código».
+    // Ctrl+. abre el menú de rama salvo dentro del editor, donde son los
+    // arreglos rápidos; es el atajo que muestra la propia píldora de rama.
     if ((event.ctrlKey || event.metaKey) && event.key === '.') {
+      const enEditor = Boolean(document.activeElement?.closest?.('.editor, .monaco-editor'));
+      const branchBtn = document.getElementById('btn-branch');
+      if (!enEditor && branchBtn && !branchBtn.hidden) {
+        event.preventDefault();
+        abrirMenuComposer('rama', branchBtn);
+        return;
+      }
       event.preventDefault();
       void mostrarQuickFixes();
     }
-    if (event.key === 'Escape') cerrarQuickFixes();
+    if (event.key === 'Escape') {
+      cerrarMenuComposer();
+      cerrarQuickFixes();
+    }
   });
 
   document.addEventListener('click', (event) => {
@@ -6295,6 +6528,7 @@ async function refreshGit() {
     status = { ok: false, error: 'git no disponible' };
   }
   if (ui.cwd !== workspace) return;
+  actualizarContextoComposer(status);
 
   if (!status.ok) {
     branchEl.replaceChildren();
@@ -7874,6 +8108,10 @@ async function boot() {
       reflejarSinProyecto();
     }
     ui.activeConversation = state.sessionId ?? null;
+
+    const versionMenu = document.getElementById('menu-version');
+    if (versionMenu && state.version) versionMenu.textContent = `Version ${state.version}`;
+    actualizarContextoComposer();
   }
 
   void loadProviders();
@@ -7968,6 +8206,15 @@ async function boot() {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'm') {
       event.preventDefault();
       toggleModelPopover();
+      return;
+    }
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.shiftKey &&
+      event.key.toLowerCase() === 'p'
+    ) {
+      event.preventDefault();
+      openPalette();
       return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -8160,6 +8407,13 @@ async function boot() {
       cerrarProjectMenu();
     }
     if (!event.target.closest || !event.target.closest('.menu')) closeMenus();
+    if (
+      !event.target.closest?.('.composer-menu') &&
+      !event.target.closest?.('#btn-location') &&
+      !event.target.closest?.('#btn-branch')
+    ) {
+      cerrarMenuComposer();
+    }
   });
 
   // --- Accesos rápidos -----------------------------------------------------
@@ -8254,11 +8508,22 @@ async function boot() {
   // Selector de proyecto dentro del composer (estado vacío).
   document.getElementById('btn-project-selector-inline')?.addEventListener('click', (event) => {
     event.stopPropagation();
+    cerrarMenuComposer();
     if (projectMenu) {
       cerrarProjectMenu();
       return;
     }
     abrirProjectSelector(event.currentTarget);
+  });
+
+  document.getElementById('btn-location')?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    abrirMenuComposer('ubicacion', event.currentTarget);
+  });
+
+  document.getElementById('btn-branch')?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    abrirMenuComposer('rama', event.currentTarget);
   });
 
   els.btnProjectSelector?.addEventListener('click', (event) => {
