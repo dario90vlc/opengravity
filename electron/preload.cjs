@@ -167,6 +167,8 @@ contextBridge.exposeInMainWorld('api', {
 
   // --- Herramientas, skills, perfil ---
   listTools: () => ipcRenderer.invoke('tools:list'),
+  /** Fija el permiso de una herramienta en el ámbito global o del proyecto abierto. */
+  setToolPermission: (payload) => ipcRenderer.invoke('tools:set-permission', payload),
   listSkills: () => ipcRenderer.invoke('skills:list'),
   teamworkTemplates: () => ipcRenderer.invoke('teamwork:templates'),
   getProfile: () => ipcRenderer.invoke('profile:get'),

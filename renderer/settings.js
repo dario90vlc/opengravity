@@ -2289,29 +2289,87 @@
 
   function renderTools() {
     const tools = Array.isArray(uiTools) ? uiTools : bridge.getTools ? bridge.getTools() : [];
+    const cwd = bridge?.getState?.()?.cwd ?? null;
 
-    const rows = tools.map((tool) => {
-      const current = tool.permission ?? 'inherit';
-      return makeRow({
-        label: tool.name,
-        desc: tool.description,
-        control: makeSegmented({
-          options: ['inherit', 'allow', 'ask', 'deny'],
-          value: current,
-          onChange: (value) => {
-            const next = { ...(prefs.toolPermissions ?? {}) };
-            if (value === 'inherit') delete next[tool.name];
-            else next[tool.name] = value;
-            setPref('toolPermissions', next);
-          },
-        }),
+    /*
+     * El ámbito WORKSPACE lo normaliza el proceso principal (realpath y
+     * minúsculas en Windows): el renderer no duplica esa lógica. Tras guardar
+     * se releen prefs y catálogo para que la UI y el resto de la app coincidan.
+     */
+    const guardar = async (tool, scope, decision) => {
+      let resultado;
+      try {
+        resultado = await window.api.setToolPermission({ tool, scope, decision });
+      } catch (error) {
+        resultado = { ok: false, error: String(error?.message ?? error) };
+      }
+      if (!resultado?.ok) {
+        bridge?.addNotice?.(`No se pudo guardar el permiso: ${resultado?.error ?? 'error'}`, 'error');
+        return;
+      }
+      try {
+        const guardadas = await window.api.getPrefs();
+        if (guardadas && typeof guardadas === 'object') prefs = { ...DEFAULTS, ...guardadas };
+      } catch {
+        // El permiso ya está persistido; se repinta con el catálogo.
+      }
+      await cargarTools();
+    };
+
+    /** Permiso efectivo y de dónde sale (proyecto, global o preset). */
+    const describirEfectivo = (tool) => {
+      const efectivo = tool.effectivePermission ?? 'inherit';
+      if (efectivo === 'inherit') return 'Efectivo: preset global';
+      if (efectivo === 'deny') {
+        const origenes = [
+          tool.permission === 'deny' ? 'global' : null,
+          tool.workspacePermission === 'deny' ? 'proyecto' : null,
+        ].filter(Boolean);
+        return `Efectivo: deny (${origenes.join(' y ') || 'global'})`;
+      }
+      const origen = (tool.workspacePermission ?? 'inherit') === efectivo ? 'proyecto' : 'global';
+      return `Efectivo: ${efectivo} (${origen})`;
+    };
+
+    const controlDe = (tool) => {
+      const wrap = el('div', 'row__inline');
+      const global = makeSegmented({
+        options: ['inherit', 'allow', 'ask', 'deny'],
+        value: tool.permission ?? 'inherit',
+        onChange: (value) => void guardar(tool.name, 'GLOBAL', value),
       });
-    });
+      global.title = 'Permiso global (GLOBAL)';
+      global.setAttribute('aria-label', `Permiso global de ${tool.name}`);
+      wrap.append(global);
+      if (cwd) {
+        const proyecto = makeSegmented({
+          options: ['inherit', 'allow', 'ask', 'deny'],
+          value: tool.workspacePermission ?? 'inherit',
+          onChange: (value) => void guardar(tool.name, 'WORKSPACE', value),
+        });
+        proyecto.title = 'Permiso en este proyecto (WORKSPACE)';
+        proyecto.setAttribute('aria-label', `Permiso de ${tool.name} en este proyecto`);
+        wrap.append(proyecto);
+      }
+      return wrap;
+    };
+
+    const rows = tools.map((tool) =>
+      makeRow({
+        label: tool.name,
+        desc: `${tool.description ?? ''} · ${describirEfectivo(tool)}`,
+        control: controlDe(tool),
+      }),
+    );
 
     return [
       makeSection({
         title: 'Permisos por herramienta',
-        desc: 'inherit usa el preset global. allow nunca pregunta. ask siempre pregunta. deny bloquea.',
+        desc:
+          'Dos selectores por herramienta: global (GLOBAL) y de este proyecto (WORKSPACE). ' +
+          'inherit usa el preset global. allow nunca pregunta, ask siempre pregunta, deny bloquea. ' +
+          'El permiso del proyecto tiene precedencia sobre el global salvo un deny global. ' +
+          (cwd ? `Proyecto abierto: ${cwd}.` : 'Abre un proyecto para fijar permisos de su ámbito.'),
         rows:
           rows.length > 0
             ? rows

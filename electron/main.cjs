@@ -72,7 +72,13 @@ const sshfs = require('./sshfs.cjs');
 const remoteProject = new RemoteProject(sshRemoto.workspace);
 const { diffLines, compactDiff } = require('./diff.cjs');
 const { conMonitorDeSeguridad } = require('./guardian.cjs');
-const { evaluarPuerta, permisoExplicito } = require('./permisos-auto.cjs');
+const {
+  evaluarPuerta,
+  permisoExplicito,
+  permisoPorWorkspace,
+  normalizarScope,
+  normalizarWorkspace,
+} = require('./permisos-auto.cjs');
 const { entornoDePlugin } = require('./plugin-env.cjs');
 const { crearCola } = require('./session-queue.cjs');
 const {
@@ -3931,13 +3937,13 @@ ipcMain.handle('wsl:list', () => new Promise((resolve) => {
     return;
   }
   const { execFile } = require('node:child_process');
-  execFile('wsl.exe', ['-l', '-q'], { windowsHide: true, timeout: 8000 }, (error, stdout) => {
+  const { decodificarWsl } = require('./wsl.cjs');
+  execFile('wsl.exe', ['-l', '-q'], { windowsHide: true, timeout: 8000, encoding: 'buffer' }, (error, stdout) => {
     if (error) {
       resolve([]);
       return;
     }
-    const distros = String(stdout ?? '')
-      .replace(/\u0000/g, '')
+    const distros = decodificarWsl(stdout)
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean);
@@ -4294,11 +4300,59 @@ ipcMain.handle('tools:list', async () => {
   return all.map((tool) => ({
     name: tool.name,
     description: tool.description,
-    // `permission` es el permiso global que edita Ajustes › Tool Permissions;
-    // `effectivePermission` incluye el ámbito WORKSPACE del proyecto abierto.
+    // `permission` es el permiso global; `workspacePermission`, el del proyecto
+    // abierto (WORKSPACE); `effectivePermission` aplica la precedencia de ambos.
     permission: state.prefs.toolPermissions?.[tool.name] ?? 'inherit',
+    workspacePermission: permisoPorWorkspace(state.prefs, tool.name, state.cwd),
     effectivePermission: permisoExplicito(state.prefs, tool.name, state.cwd),
   }));
+});
+
+/**
+ * Fija el permiso de una herramienta en el ámbito GLOBAL o WORKSPACE (proyecto
+ * abierto) y lo persiste. La UI de Tool Permissions usa este canal para editar
+ * ambos ámbitos sin tener que normalizar la clave del workspace en el renderer.
+ * ONCE/CONVERSATION/PROJECT existen en el enum de 2.43 pero no se fijan aquí.
+ */
+ipcMain.handle('tools:set-permission', async (_event, payload) => {
+  const tool = String(payload?.tool ?? '').trim();
+  if (!/^[a-z0-9_.-]{1,80}$/i.test(tool)) return { ok: false, error: 'Herramienta no válida.' };
+  const decision = ['inherit', 'allow', 'ask', 'deny'].includes(payload?.decision)
+    ? payload.decision
+    : null;
+  if (!decision) return { ok: false, error: 'Permiso no válido.' };
+  const scope = normalizarScope(payload?.scope);
+
+  if (scope === 'GLOBAL') {
+    const siguiente = { ...(state.prefs.toolPermissions ?? {}) };
+    if (decision === 'inherit') delete siguiente[tool];
+    else siguiente[tool] = decision;
+    state.prefs = { ...state.prefs, toolPermissions: siguiente };
+  } else if (scope === 'WORKSPACE') {
+    if (!state.cwd) return { ok: false, error: 'Abre un proyecto para fijar permisos de su ámbito.' };
+    const tabla = { ...(state.prefs.workspacePermissions ?? {}) };
+    // Reutiliza la clave existente aunque se editara a mano con otra grafía.
+    const clave =
+      Object.keys(tabla).find(
+        (existente) => normalizarWorkspace(existente) === normalizarWorkspace(state.cwd),
+      ) ?? normalizarWorkspace(state.cwd);
+    const porWorkspace = { ...(tabla[clave] ?? {}) };
+    if (decision === 'inherit') delete porWorkspace[tool];
+    else porWorkspace[tool] = decision;
+    if (Object.keys(porWorkspace).length > 0) tabla[clave] = porWorkspace;
+    else delete tabla[clave];
+    state.prefs = { ...state.prefs, workspacePermissions: tabla };
+  } else {
+    return { ok: false, error: `El ámbito ${scope} no se edita desde Ajustes; usa GLOBAL o WORKSPACE.` };
+  }
+
+  await saveSettings();
+  return {
+    ok: true,
+    permission: state.prefs.toolPermissions?.[tool] ?? 'inherit',
+    workspacePermission: permisoPorWorkspace(state.prefs, tool, state.cwd),
+    effectivePermission: permisoExplicito(state.prefs, tool, state.cwd),
+  };
 });
 
 /** Catálogo de skills con su estado. */

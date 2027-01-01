@@ -33,8 +33,9 @@ All notable changes to Opengravity are documented here.
   (`prefs.workspacePermissions[workspace][tool]`, precedence workspace > global
   per-tool > preset; a global deny cannot be lifted from a workspace). Unknown
   preset values fail closed (`VETTED`) instead of degrading to Turbo;
-  `swarm` create/battle and `edit_notebook(execute)` are gated as commands,
-  and notebook runs record an undo snapshot before writing outputs.
+   `swarm` create/battle and `edit_notebook(execute)` are gated as commands,
+   and notebook runs record an undo snapshot before writing outputs.
+   `normalizarWorkspace` resolves links via `realpath`.
 - Settings → **Environments**: user environment variables (KEY=value per line,
   secret-looking keys dropped) passed to `run_command`, plus a shortcut to the
   network access rules. Projects “+” opens New Project / SSH Host…
@@ -78,10 +79,17 @@ All notable changes to Opengravity are documented here.
   Swarm with a cost warning): orchestrator + followers, and Battle Mode that
   creates one worktree per candidate (2–4) plus a judge, with partial-failure
   cleanup.
-- Settings → Environments → WSL **Conectar** button: probes the distro
-  (`wsl.exe -d <distro> -- echo ok`), enables WSL on success and shows the real
-  error on failure. Settings → Application → SSH Remote: saved hosts
-  (Save host / Use / Remove).
+ - Settings → Environments → WSL **Conectar** button: probes the distro
+   (`wsl.exe -d <distro> -- echo ok`), enables WSL on success and shows the real
+   error on failure (output decoded as UTF-16LE, as `wsl.exe` writes it).
+   Settings → Application → SSH Remote: saved hosts (Save host / Use / Remove).
+- **Workspace-scoped tool permissions from Settings**: Tool Permissions shows
+  two selectors per tool (global and this project) and the effective permission
+  with its source. `tools:set-permission` validates the scope (`GLOBAL` /
+  `WORKSPACE`), persists it and returns the three permissions; the workspace key
+  is resolved with `realpath` (junctions, 8.3 names).
+- Notebook executions no longer leak the temporary script folder in stored
+  error tracebacks (`<temporal>` placeholder).
 
 ### Changed
 

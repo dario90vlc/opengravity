@@ -15,6 +15,7 @@ const {
   guionPython,
   guionJavaScript,
   guionBash,
+  ocultarCarpetaTemporal,
 } = require('../electron/notebook.cjs');
 
 const cuaderno = (celdas) => ({ cells: celdas, metadata: {}, nbformat: 4, nbformat_minor: 5 });
@@ -250,6 +251,21 @@ test('detalleDeEjecucion muestra las celdas elegidas y recorta el exceso', () =>
   assert.match(detalleDeEjecucion(cuaderno([markdown('solo')]), {}), /sin celdas/);
 });
 
+test('ocultarCarpetaTemporal tapa la carpeta del guion en todas sus grafías', () => {
+  const carpeta = 'C:\\Users\\x\\Temp\\og-nb-abc';
+  assert.equal(ocultarCarpetaTemporal(`File "${carpeta}\\guion.py", line 3`, carpeta), 'File "<temporal>\\guion.py", line 3');
+  assert.equal(
+    ocultarCarpetaTemporal('at C:/Users/x/Temp/og-nb-abc/guion.cjs:2', carpeta),
+    'at <temporal>/guion.cjs:2',
+  );
+  assert.equal(
+    ocultarCarpetaTemporal('"C:\\\\Users\\\\x\\\\Temp\\\\og-nb-abc\\\\guion.py"', carpeta),
+    '"<temporal>\\\\guion.py"',
+  );
+  assert.equal(ocultarCarpetaTemporal('sin ruta', carpeta), 'sin ruta');
+  assert.equal(ocultarCarpetaTemporal('sin carpeta', ''), 'sin carpeta');
+});
+
 test('guionPython incrusta las celdas en base64 y guarda el resultado en JSON', () => {
   const codigo = guionPython([{ index: 1, code: 'print("hola")' }], 'C:\\tmp\\r.json');
   const b64 = /base64\.b64decode\("([^"]+)"\)/.exec(codigo)[1];
@@ -346,7 +362,10 @@ test('execute: un error en una celda no impide las siguientes', async () => {
 
     const escrito = JSON.parse(t.fs.readFileSync(t.ruta, 'utf8'));
     assert.equal(escrito.cells[0].outputs[0].output_type, 'error');
-    assert.match(escrito.cells[0].outputs[0].traceback.join(''), /boom/);
+    const traceback = escrito.cells[0].outputs[0].traceback.join('');
+    assert.match(traceback, /boom/);
+    assert.ok(!traceback.includes('og-nb-'), 'la salida no debe citar la carpeta temporal');
+    assert.match(traceback, /<temporal>/);
     assert.equal(escrito.cells[0].execution_count, 1);
     assert.equal(escrito.cells[1].outputs[0].output_type, 'stream');
     assert.equal(textoDeSalida(escrito.cells[1]), 'sigo\n');

@@ -65,6 +65,29 @@ describe('nombres de preset y ámbito', () => {
     assert.equal(normalizarWorkspace(cwd + path.sep), normalizarWorkspace(cwd));
     assert.equal(normalizarWorkspace(''), '');
   });
+
+  test('normalizarWorkspace resuelve enlaces al workspace real (realpath)', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'perm-'));
+    const real = path.join(dir, 'real');
+    const enlace = path.join(dir, 'enlace');
+    fs.mkdirSync(real);
+    try {
+      fs.symlinkSync(real, enlace, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch {
+      // Sin permiso para crear enlaces en este equipo: la prueba no aplica.
+      fs.rmSync(dir, { recursive: true, force: true });
+      return;
+    }
+    try {
+      assert.equal(normalizarWorkspace(enlace), normalizarWorkspace(real));
+      const prefs = { workspacePermissions: { [real]: { write_file: 'allow' } } };
+      assert.equal(permisoPorWorkspace(prefs, 'write_file', enlace), 'allow');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('presets en la puerta', () => {

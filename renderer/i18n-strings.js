@@ -40,6 +40,7 @@ window.I18N_STRINGS = [
   { en: 'Environment Variables', es: 'Variables de entorno' },
   { en: 'Run commands in WSL', es: 'Ejecutar comandos en WSL' },
   { en: 'Distribution', es: 'Distribución' },
+  { en: 'Connection', es: 'Conexión' },
   { en: 'Ejecuta los comandos del agente en una distro de Windows Subsystem for Linux.', es: 'Ejecuta los comandos del agente en una distro de Windows Subsystem for Linux.' },
   { en: 'Network Secrets', es: 'Secretos de red' },
   { en: 'New Project', es: 'Nuevo proyecto' },

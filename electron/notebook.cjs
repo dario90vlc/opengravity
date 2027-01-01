@@ -175,6 +175,26 @@ function guionBash(celdas, dirTrabajo) {
   return `${lineas.join('\n')}\n`;
 }
 
+/**
+ * Oculta la carpeta temporal del guion dentro de las salidas: los tracebacks
+ * de python y node citan rutas absolutas del equipo (ruido y dato local).
+ */
+function ocultarCarpetaTemporal(texto, carpeta) {
+  let salida = String(texto ?? '');
+  if (!carpeta || salida.length === 0) return salida;
+  const variantes = new Set([
+    carpeta,
+    carpeta.replace(/\\/g, '/'),
+    carpeta.replace(/\//g, '\\'),
+    JSON.stringify(carpeta).slice(1, -1),
+    JSON.stringify(carpeta.replace(/\\/g, '/')).slice(1, -1),
+  ]);
+  for (const variante of variantes) {
+    if (variante.length > 0) salida = salida.split(variante).join('<temporal>');
+  }
+  return salida;
+}
+
 /** Salida de una celda en el formato de `outputs` de nbformat. */
 function salidaDeCelda(resultado) {
   const texto = String(resultado?.content ?? '');
@@ -573,9 +593,13 @@ function makeEditNotebookTool(getCwd, opciones = {}) {
 
           for (const indice of plan.indices) {
             const celda = cuaderno.cells[indice];
-            const salida = salidas.get(indice) ?? {
+            const cruda = salidas.get(indice) ?? {
               content: 'La celda no dejó salida.',
               isError: true,
+            };
+            const salida = {
+              ...cruda,
+              content: ocultarCarpetaTemporal(cruda?.content, dirTrabajo),
             };
             contador += 1;
             celda.execution_count = contador;
@@ -632,4 +656,5 @@ module.exports = {
   guionJavaScript,
   guionBash,
   lenguajeDe,
+  ocultarCarpetaTemporal,
 };

@@ -3,7 +3,39 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { modulo } from './helpers.mjs';
 
-const { rutaWsl, probarDistro } = modulo('wsl');
+const { rutaWsl, probarDistro, decodificarWsl } = modulo('wsl');
+
+test('decodificarWsl lee UTF-16LE con y sin BOM y deja pasar UTF-8', () => {
+  const texto = 'No se pudo detectar la virtualización anidada';
+  const sinBom = Buffer.from(texto, 'utf16le');
+  assert.equal(decodificarWsl(sinBom), texto);
+  assert.equal(decodificarWsl(Buffer.concat([Buffer.from([0xff, 0xfe]), sinBom])), texto);
+  assert.equal(decodificarWsl(Buffer.from(texto, 'utf8')), texto);
+  assert.equal(decodificarWsl(Buffer.from('ok\r\n', 'utf8')), 'ok\r\n');
+  // Cadenas ya decodificadas: solo se quitan los NUL.
+  assert.equal(decodificarWsl('ok\u0000\r\n'), 'ok\r\n');
+});
+
+test('probarDistro acepta la salida UTF-16LE de wsl.exe en verde', async () => {
+  const r = await probarDistro('Ubuntu', {
+    exec: async () => ({ stdout: Buffer.from('ok\r\n', 'utf16le'), stderr: Buffer.alloc(0) }),
+  });
+  assert.equal(r.ok, true);
+});
+
+test('probarDistro da un error legible cuando wsl.exe escribe UTF-16LE', async () => {
+  const mensaje = 'HCS_E_HYPERV_NOT_INSTALLED: la virtualización anidada está desactivada';
+  const r = await probarDistro('Ubuntu', {
+    exec: async () => ({
+      error: new Error('Command failed'),
+      stdout: Buffer.alloc(0),
+      stderr: Buffer.from(mensaje, 'utf16le'),
+    }),
+  });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /virtualización anidada/);
+  assert.ok(!r.error.includes('\u0000'), 'sin NUL intercalados');
+});
 
 test('rutaWsl convierte letras de unidad de Windows a /mnt', () => {
   assert.equal(rutaWsl('C:\\Users\\Usuario\\proyecto'), '/mnt/c/Users/Usuario/proyecto');

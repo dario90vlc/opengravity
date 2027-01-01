@@ -6,6 +6,7 @@
  * la acción es destructiva, sale del workspace o es opaca (MCP).
  */
 
+const fs = require('node:fs');
 const path = require('node:path');
 
 /** Comandos que nunca se ejecutan en automático sin preguntar. */
@@ -63,10 +64,19 @@ function normalizarScope(scope) {
   return PERMISSION_SCOPES.includes(valor) ? valor : 'ONCE';
 }
 
-/** Clave canónica de workspace: ruta absoluta, sin separador final, minúsculas en Windows. */
+/**
+ * Clave canónica de workspace: ruta absoluta, sin separador final, minúsculas
+ * en Windows. Si la carpeta existe se resuelve con realpath (enlaces, accesos
+ * directos y nombres 8.3 de Windows caen en la misma clave que la real).
+ */
 function normalizarWorkspace(cwd) {
   if (!cwd) return '';
-  const absoluta = path.resolve(String(cwd));
+  let absoluta = path.resolve(String(cwd));
+  try {
+    absoluta = fs.realpathSync.native(absoluta);
+  } catch {
+    // Ruta aún inexistente (o sin permiso para leerla): queda la resolución léxica.
+  }
   const sinFinal = absoluta.replace(/[\\/]+$/, '') || absoluta;
   return process.platform === 'win32' ? sinFinal.toLowerCase() : sinFinal;
 }

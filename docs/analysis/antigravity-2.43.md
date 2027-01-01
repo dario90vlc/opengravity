@@ -686,18 +686,18 @@ Pendiente de la Fase 1:
   `modelRoles.principal/rapido/razonamiento` con fallback a `prefs.model`.
   Herramienta `teamwork` (`list` / `create`) registrada en el bucle principal,
   que muestra plantillas y modelo por rol. Pruebas: `test/teamwork.test.mjs`
-  (11).
+  (18).
 - **Permisos por ámbito y presets 2.43** (`electron/permisos-auto.cjs` + puerta
   `guardTool` en `main.cjs`): `normalizarPreset` acepta `VETTED`/`AUTO`/`NONE`
   (y los nombres de la UI «Request Review»/«Auto (Preview)»/«Turbo» como
-  alias); el ámbito `WORKSPACE` lee   `prefs.workspacePermissions[cwd][tool]`
+  alias); el ámbito `WORKSPACE` lee `prefs.workspacePermissions[cwd][tool]`
   (ruta normalizada, sin separador final y en minúsculas en Windows) con
   precedencia workspace > permiso global por herramienta > preset; un `deny`
   global no se levanta desde el workspace. Un preset desconocido cierra en
   fallo (`VETTED`): no degrada a Turbo. `tools:list` devuelve `permission` (el
   permiso global que edita Ajustes) y `effectivePermission` (con el ámbito del
   proyecto abierto); el catálogo se relee al abrir Tool Permissions. Pruebas:
-  `test/permisos-puerta.test.mjs` (13), `test/permisos-auto.test.mjs` (8).
+  `test/permisos-puerta.test.mjs` (14), `test/permisos-auto.test.mjs` (8).
 
 - **Teamwork editable desde Ajustes** (`renderer/settings.js` subpanel
   `teamwork` dentro de Complementos; IPC `teamwork:templates` en `main.cjs` +
@@ -741,10 +741,31 @@ Pendiente de la Fase 1:
   virtualización no está habilitada», verificado en vivo). SSH: hosts
   guardados (`prefs.sshHosts`) con Guardar host / Usar / Quitar junto a la
   configuración de host, prueba, terminal, proyecto espejo y montaje directo.
-  Pruebas: `test/wsl.test.mjs` (6).
+  Pruebas: `test/wsl.test.mjs` (9).
+- **Cierre de los dos defectos de la revisión QA**:
+  - **Ámbito WORKSPACE desde Ajustes** (`renderer/settings.js` `renderTools`,
+    IPC `tools:set-permission` en `main.cjs` + `preload.setToolPermission`):
+    cada herramienta tiene dos selectores (global y proyecto abierto) y la
+    descripción muestra el permiso efectivo y su origen («Efectivo: allow
+    (proyecto)»). El canal valida el ámbito con `normalizarScope` (solo GLOBAL
+    y WORKSPACE se fijan aquí), escribe `toolPermissions` o
+    `workspacePermissions[clave]` reutilizando la clave existente, persiste y
+    devuelve los tres permisos; `tools:list` añade `workspacePermission`.
+    `normalizarWorkspace` resuelve enlaces con `realpathSync.native` (junctions,
+    accesos directos y nombres 8.3 de Windows caen en la misma clave). Pruebas:
+    `test/permisos-puerta.test.mjs` (14).
+  - **Error de WSL legible**: `decodificarWsl` (`electron/wsl.cjs`) lee la
+    salida de `wsl.exe` como UTF-16LE (con o sin BOM) o UTF-8; se usa en
+    `probarDistro` (con `encoding: 'buffer'`) y en `wsl:list`. Pruebas:
+    `test/wsl.test.mjs` (9).
+  - **Tracebacks sin rutas temporales**: `ocultarCarpetaTemporal` sustituye la
+    carpeta `og-nb-*` por `<temporal>` en las salidas guardadas de las celdas.
+    Pruebas: `test/notebook.test.mjs` (39).
+  - Etiqueta «Connection» traducida (`renderer/i18n-strings.js`).
 
 Pendiente de Fase 3: verificar SSH contra un host real (no hay ninguno en esta
 máquina; el flujo sigue siendo el de §7/§9) y WSL en ejecución (bloqueado por
-virtualización desactivada). Fase 4 (Electron 44): no abordada; exige
-actualizar la dependencia y reempaquetar, con riesgo de romper la LAN de
-pruebas sin poder medir el instalador aquí.
+virtualización desactivada). Fase 4 (Electron 44): condicional según §5
+(«solo si hay necesidad real»); no abordada: exige actualizar la dependencia y
+reempaquetar, con riesgo de romper la LAN de pruebas sin poder medir el
+instalador aquí.
