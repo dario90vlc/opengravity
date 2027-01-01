@@ -53,18 +53,15 @@ A standalone Electron app — not an extension — with **Monaco** as the editor
 > reference analysis that informed the design decisions.
 
 
-### What changed in 0.4.1
-
-- The **Replace** field of the search panel now shows its pencil icon
-  (`data-icon="edit"` had no glyph); the icon test covers every icon the UI
-  references and the inline SVG paths.
-- `engines.node` is `>=22.12` to match the Electron 44 tooling.
-
 ### What changed in 0.4.0
 
 0.4.0 catches up with Antigravity 2.43.1 (docs/analysis/antigravity-2.43.md)
 and moves to Electron 44.
 
+- **The Replace field of the search panel** now shows its pencil icon
+  (`data-icon="edit"` had no glyph); the icon test covers every icon the UI
+  references, every `data-icon` and the inline SVG paths, and
+  `engines.node` is `>=22.12` to match the Electron 44 tooling.
 - **Permissions by scope**: `VETTED`/`AUTO`/`NONE` presets (legacy names still
   accepted, unknown values fail closed) and `WORKSPACE` tool permissions editable
   from Settings (two selectors per tool plus the effective decision).
@@ -236,9 +233,9 @@ npm run dist
 
 This leaves two files in `release/`:
 
-- **`Opengravity-Setup-0.4.1.exe`**: installer (choose a folder, create Start
+- **`Opengravity-Setup-0.4.0.exe`**: installer (choose a folder, create Start
   Menu and desktop shortcuts).
-- **`Opengravity-0.4.1.exe`**: portable, runs without installing.
+- **`Opengravity-0.4.0.exe`**: portable, runs without installing.
 
 `npm run dist:dir` builds only the unpacked app (`release/win-unpacked`), useful
 for inspecting the contents without installing. Executables are not versioned:
@@ -259,13 +256,13 @@ downloaded is the one that was published:
 
 ```powershell
 # 1) Hash of the downloaded file
-Get-FileHash "Opengravity-Setup-0.4.1.exe" -Algorithm SHA256
+Get-FileHash "Opengravity-Setup-0.4.0.exe" -Algorithm SHA256
 
 # 2) Compare it with the published release hash
 Get-Content SHA256SUMS.txt
 
 # 3) If they match, remove the “downloaded from the internet” mark
-Unblock-File "Opengravity-Setup-0.4.1.exe"
+Unblock-File "Opengravity-Setup-0.4.0.exe"
 ```
 
 If the hash does not match, do not install it: it is not the published file.
@@ -587,19 +584,15 @@ Aplicación Electron propia — no una extensión — con **Monaco** como editor
 > análisis de referencia que motivó las decisiones de diseño.
 
 
-### Qué cambia en 0.4.1
-
-- El campo **Reemplazar** del buscador ya muestra su icono de lápiz
-  (`data-icon="edit"` no tenía glifo); la prueba de iconos cubre todos los que
-  usa la interfaz y las rutas SVG inline.
-- `engines.node` pasa a `>=22.12` para encajar con las herramientas de
-  Electron 44.
-
 ### Qué cambia en 0.4.0
 
 La 0.4.0 se pone al día con Antigravity 2.43.1 (`docs/analysis/antigravity-2.43.md`)
 y pasa a Electron 44.
 
+- **El campo Reemplazar del buscador** ya muestra su icono de lápiz
+  (`data-icon="edit"` no tenía glifo); la prueba de iconos cubre todos los que
+  usa la interfaz, cada `data-icon`, las rutas SVG inline y `engines.node` pasa
+  a `>=22.12` para encajar con las herramientas de Electron 44.
 - **Permisos por ámbito**: presets `VETTED`/`AUTO`/`NONE` (los nombres antiguos
   siguen valiendo y un valor desconocido cierra en fallo) y permisos
   `WORKSPACE` editables desde Ajustes (dos selectores por herramienta y la
@@ -774,9 +767,9 @@ npm run dist
 
 Deja dos ficheros en `release/`:
 
-- **`Opengravity-Setup-0.4.1.exe`**: instalador (elige carpeta, acceso directo
+- **`Opengravity-Setup-0.4.0.exe`**: instalador (elige carpeta, acceso directo
   en el menú Inicio y en el escritorio).
-- **`Opengravity-0.4.1.exe`**: portable, se ejecuta sin instalar.
+- **`Opengravity-0.4.0.exe`**: portable, se ejecuta sin instalar.
 
 `npm run dist:dir` genera solo la aplicación desempaquetada (`release/win-unpacked`),
 útil para comprobar el contenido sin instalar. Los ejecutables no se versionan:
@@ -797,13 +790,13 @@ el fichero que bajaste es el que se publicó:
 
 ```powershell
 # 1) Huella del fichero descargado
-Get-FileHash "Opengravity-Setup-0.4.1.exe" -Algorithm SHA256
+Get-FileHash "Opengravity-Setup-0.4.0.exe" -Algorithm SHA256
 
 # 2) Compárala con la que se publicó junto a la release
 Get-Content SHA256SUMS.txt
 
 # 3) Si coincide, quita la marca de «descargado de internet»
-Unblock-File "Opengravity-Setup-0.4.1.exe"
+Unblock-File "Opengravity-Setup-0.4.0.exe"
 ```
 
 Si la huella no coincide, no lo instales: no es el fichero publicado. Y si

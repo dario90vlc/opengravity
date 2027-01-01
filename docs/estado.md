@@ -1,12 +1,12 @@
 # ¿Está lista para entregar?
 
-**Actualización 2027-01-01 (Antigravity 2.43.1, 0.4.1).** Análisis en
+**Actualización 2027-01-01 (Antigravity 2.43.1, 0.4.0).** Análisis en
 `docs/analysis/antigravity-2.43.md` (§7–§10): Fase 1 (shell y Ajustes), Fase 2
 (herramientas, hooks, MCP Apps, fork de conversación) y Fase 3 (Teamwork
 editable, permisos por ámbito `WORKSPACE` con presets `VETTED`/`AUTO`/`NONE`,
 notebooks con ejecución, Swarm/Battle tras flag, WSL/SSH) aplicadas; **Fase 4**:
 Electron 44.13.4 (Chromium 152). `npm run verify:installer` en verde con los
-artefactos 0.4.1 (ver `docs/release-0.4.1.md`). Pendiente de la Fase 1: menú
+artefactos 0.4.0 (ver `docs/release-0.4.0.md`). Pendiente de la Fase 1: menú
 Más acciones, cabecera con controles laterales y controles de ventana propios,
 página completa de atajos y Ajustes de Navegador.
 
@@ -47,10 +47,10 @@ OK   el asar incluye LICENSE (MIT)
 OK   desempaquetado correcto: electron/sandbox-run.cs
 OK   desempaquetado correcto: electron/sandbox-win.ps1
 OK   desempaquetado correcto: electron/decrypt-keys.cjs
-OK   release/Opengravity-Setup-0.4.1.exe (129250 KB) es posterior al asar
-AVISO release/Opengravity-Setup-0.4.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
-OK   release/Opengravity-0.4.1.exe (117246 KB) es posterior al asar
-AVISO release/Opengravity-0.4.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
+OK   release/Opengravity-Setup-0.4.0.exe (129250 KB) es posterior al asar
+AVISO  release/Opengravity-Setup-0.4.0.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
+OK   release/Opengravity-0.4.0.exe (117244 KB) es posterior al asar
+AVISO  release/Opengravity-0.4.0.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
 OK   7 fuentes con assets/fonts/OFL.txt al lado
 OK   huellas SHA-256 escritas en release/SHA256SUMS.txt (2 ficheros)
 OK   latest.yml coincide con el instalador
@@ -60,7 +60,7 @@ OK   compilado: dist/agent/loop.js
 ```
 
 Con eso el veredicto es **«entregable, con lo avisado a la vista»**: los dos
-ejecutables son la **0.4.1** (Electron 44.13.4), generados el 2027-01-01 con el
+ejecutables son la **0.4.0** (Electron 44.13.4), generados el 2027-01-01 con el
 código actual, y todo lo que se puede comprobar con máquina está en verde. Lo
 único en aviso es la firma, que no es código.
 
@@ -90,7 +90,7 @@ necesita: `npm run dist`).
 | No se sirven ficheros fuera de la app | `protocol-path.cjs` + 6 pruebas |
 | Un encargo completo funciona | 3 ficheros, terminal con salida real, subagente y revert (2026-11-19) |
 | El binario empaquetado arranca y funciona | `release/win-unpacked/Opengravity.exe`: árbol de ficheros, Monaco, xterm, KaTeX y ajustes, sin errores (2026-11-19) |
-| Instalador y desinstalador | Instalación silenciosa por usuario, arranque con CDP, terminal, cierre sin huérfanos y desinstalación silenciosa de la 0.4.1 (`npm run verify:installer`, 2027-01-01) |
+| Instalador y desinstalador | Instalación silenciosa por usuario, arranque con CDP, terminal, cierre sin huérfanos y desinstalación silenciosa de la 0.4.0 (`npm run verify:installer`, 2027-01-01) |
 | Paridad de shell con 2.36 | Barra de menús, menús de ventana y pastillas de contexto medidas con CDP contra Antigravity 2.36 (2026-11-30); diferencias anotadas en `docs/analysis/antigravity-2.36.md` |
 
 ---

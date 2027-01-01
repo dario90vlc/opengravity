@@ -2,82 +2,6 @@
 
 All notable changes to Opengravity are documented here.
 
-## [0.4.1] — 2027-01-01
-
-Patch release on the 0.4 line (Electron 44.13.4 / Chromium 152). It supersedes
-0.4.0 and includes every 0.4.0 change listed below; the shell and agent loop
-are otherwise unchanged.
-
-### Fixed
-
-- The Replace field of the search panel showed an empty icon:
-  `data-icon="edit"` had no glyph in `renderer/icons.js`. The `edit` icon is
-  added, and `test/icons.test.mjs` now fails if any `data-icon` in
-  `index.html`, any literal `Icon('…')` in `renderer/*.js` or any inline SVG
-  path is missing or malformed (the previous test only walked `ICON_NAMES`, so
-  the missing glyph passed in green).
-- Release docs: `docs/estado.md` quotes the real `verify:release` output (242
-  files in the asar) and the real test count (751 pass, 1 skip);
-  `docs/release-0.4.0.md` no longer lists artifacts that are not in `release/`
-  and is marked as superseded by 0.4.1.
-
-### Changed
-
-- `engines.node` is `>=22.12` (README included) to match Electron 44's tooling
-  (`@electron/get`).
-- README wording (EN/ES) for notebook execution: one process per execution (the
-  chosen cells), not a shared process per notebook.
-- Artifacts: `Opengravity-Setup-0.4.1.exe` (NSIS), `Opengravity-0.4.1.exe`
-  (portable), blockmap, `latest.yml` and `SHA256SUMS.txt`; the 0.4.0 release
-  stays published as historical.
-
-### Included from the 0.4 line (detailed in 0.4.0)
-
-- **Shell aligned with Antigravity 2.43.1**: 46 px header, compact application
-  menu (logo trigger, File and Zoom submenus, version and update check),
-  Maximize panel button, environment pill in the composer (Local copy / New
-  Worktree), Local permissions popover, sectioned Settings with sidebar search,
-  grouped Customize sidebar, conversation menu (Open, Rename, copy ID, Export
-  Markdown, Delete), side-panel new-tab cards, Plugins naming and the extra
-  shortcuts (`Ctrl+B`, `Ctrl+Shift+B`, `Ctrl+J`, `Ctrl+,`, `Ctrl+Alt+,`,
-  `Ctrl+/`, `Ctrl+;`, `Ctrl+T`, `Ctrl+W`, `Ctrl+L`, `Ctrl+F`, `Ctrl+D`).
-- **Permissions**: `VETTED` / `AUTO` / `NONE` presets (UI names as aliases;
-  unknown values fail closed to `VETTED`), risk-based Automatic preset,
-  workspace-scoped tool permissions (`prefs.workspacePermissions`, key resolved
-  with `realpath`) editable from Settings › Permissions › Tool Permissions with
-  the effective permission shown, `tools:set-permission` IPC with scope
-  validation, `swarm` create/battle and `edit_notebook(execute)` gated as
-  commands, undo snapshot before notebook writes.
-- **Settings › Environments**: user environment variables for `run_command`,
-  network rules shortcut, New Project / SSH Host, WSL distro list and
-  **Conectar** probe; Settings › Application: saved SSH hosts.
-- **Agent tools**: `update_steps`, `update_focus`, `skill_search`,
-  `task_boundary`, `workspace_api` (`info`, `changed_files`, `outline`),
-  `render_ui`, `swarm` (Swarm and Battle Mode with worktrees, judge and
-  cleanup, behind a cost-warned flag) and `edit_notebook(execute)` running the
-  selected cells in one process per run (Python, JavaScript, Bash) in the
-  notebook folder, with outputs, `execution_count`, approval dialog showing the
-  cells and hooks/monitor integration.
-- **Hooks**: `PreToolUse` (blocking), `PostToolUse`, `Stop` read from
-  `.opengravity/hooks.json` or `.claude/settings.json` (project and user).
-- **Teamwork**: templates (`revision-paralela`, `implementar-y-verificar`,
-  `investigar`), per-role models and built-in templates editable from Settings
-  › Plugins › Teamwork (create, reset, delete, sanitized).
-- **MCP Apps**, fork conversation (`sessions:fork`), sidebar counters and the
-  collapsible Inactive section.
-- **Electron 44.13.4** (Chromium 152) replaces Electron 33; icon path fixes
-  (`Z|M` → `Z M` in `terminal` and `addProject`) with the icon test covering
-  every icon, `data-icon`, literal `Icon(...)` and inline SVG path.
-
-### Known limitations
-
-- WSL execution requires nested virtualization enabled on the machine (distro
-  listing and error reporting work without it).
-- SSH remote needs a real host and keys to validate end to end.
-- Updates from 0.3.1/0.4.0 via `electron-updater` follow `latest.yml`; the
-  portable build does not self-update.
-- No Authenticode signature: verify SHA-256 hashes from `SHA256SUMS.txt`.
-
 ## [0.4.0] — 2027-01-01
 
 ### Added
@@ -178,17 +102,34 @@ are otherwise unchanged.
   every icon path, the inline SVG paths and that every `data-icon` used by the
   interface exists. The missing `edit` icon (Replace field of the search panel)
   was added.
+- Release docs: `docs/estado.md` quotes the real `verify:release` output (242
+  files in the asar) and the real test count (751 pass, 1 skip).
 
 ### Changed
 
 - Settings sidebar is 224 px wide, the modal grows to 80vh (max 812.8 px) and
   the window title-bar overlay is 46 px tall, matching 2.43.1.
+- `engines.node` is `>=22.12` (README included) to match Electron 44's tooling
+  (`@electron/get`).
+- README wording (EN/ES) for notebook execution: one process per execution (the
+  chosen cells), not a shared process per notebook.
 - **Electron 44.13.4** (Chromium 152, same platform family as Antigravity
   2.43.1's Electron 44.9.1) replaces Electron 33. Native modules keep working
   (`@lydell/node-pty` is N-API and was exercised live: `Write-Output` in a
   PowerShell PTY), the unpacked app and both executables build, and
   `npm run verify:installer` installs, launches, runs a terminal command and
   uninstalls cleanly.
+- Artifacts: `Opengravity-Setup-0.4.0.exe` (NSIS), `Opengravity-0.4.0.exe`
+  (portable), blockmap, `latest.yml` and `SHA256SUMS.txt`.
+
+### Known limitations
+
+- WSL execution requires nested virtualization enabled on the machine (distro
+  listing and error reporting work without it).
+- SSH remote needs a real host and keys to validate end to end.
+- Updates from 0.3.1 via `electron-updater` follow `latest.yml`; the portable
+  build does not self-update.
+- No Authenticode signature: verify SHA-256 hashes from `SHA256SUMS.txt`.
 
 ## [0.3.1] — 2026-11-30
 
