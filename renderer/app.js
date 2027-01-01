@@ -4212,7 +4212,8 @@ function handleChatEvent(event) {
       marco.className = 'ui-artifact__frame';
       marco.setAttribute('sandbox', 'allow-scripts');
       marco.setAttribute('title', event.title ?? 'Artifact');
-      marco.srcdoc = String(event.html ?? '');
+      if (event.url) marco.src = String(event.url);
+      else marco.srcdoc = String(event.html ?? '');
       tarjeta.append(cabecera, marco);
       els.threadInner.append(tarjeta);
       els.thread.scrollTop = els.thread.scrollHeight;

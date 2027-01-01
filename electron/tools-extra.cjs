@@ -2133,15 +2133,29 @@ function makeRenderUiTool(onChange) {
       type: 'object',
       properties: {
         title: { type: 'string', description: 'Título de la tarjeta.' },
-        html: { type: 'string', description: 'Fragmento HTML completo (máx. 50 KB).' },
+        html: { type: 'string', description: 'Fragmento HTML completo (máx. 50 KB). Alternativa a url.' },
+        url: { type: 'string', description: 'URL http(s) pública que se carga en la tarjeta. Alternativa a html.' },
       },
-      required: ['title', 'html'],
+      required: ['title'],
     },
     async execute(args, ctx) {
       const titulo = String(args?.title ?? '').slice(0, 120).trim();
       const html = String(args?.html ?? '');
-      if (!titulo || !html.trim()) {
-        return { content: 'Faltan title u html.', isError: true };
+      const url = String(args?.url ?? '').trim();
+      if (!titulo || (!html.trim() && !url)) {
+        return { content: 'Faltan title y html (o url).', isError: true };
+      }
+      if (url) {
+        // Artifact por URL: solo http(s) y fuera de la red local.
+        if (!/^https?:\/\//i.test(url) || /^https?:\/\/(localhost|127\.|10\.|192\.168\.|169\.254\.|\[::1\]|0\.0\.0\.0)/i.test(url)) {
+          return { content: `URL no permitida: ${url}`, isError: true };
+        }
+        try {
+          onChange?.({ title: titulo, url }, ctx);
+        } catch {
+          // sin ventana: basta el acuse
+        }
+        return { content: `Tarjeta «${titulo}» mostrada con ${url}.` };
       }
       if (html.length > 50 * 1024) {
         return { content: 'El HTML supera los 50 KB permitidos.', isError: true };

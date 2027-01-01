@@ -63,6 +63,18 @@ describe('render_ui', () => {
     assert.match(r.content, /Tarjeta «Informe» mostrada/);
   });
 
+  test('acepta URL pública y rechaza red local o esquemas raros', async () => {
+    let visto = null;
+    const tool = makeRenderUiTool((a) => {
+      visto = a;
+    });
+    const ok = await tool.execute({ title: 'Web', url: 'https://example.com/informe' });
+    assert.match(ok.content, /mostrada con https:\/\/example\.com/);
+    assert.equal(visto.url, 'https://example.com/informe');
+    assert.equal((await tool.execute({ title: 'X', url: 'http://127.0.0.1:9224' })).isError, true);
+    assert.equal((await tool.execute({ title: 'X', url: 'file:///C:/x' })).isError, true);
+  });
+
   test('rechaza sin título, sin html o por encima de 50 KB', async () => {
     const tool = makeRenderUiTool(() => {});
     assert.equal((await tool.execute({ title: '', html: 'x' })).isError, true);

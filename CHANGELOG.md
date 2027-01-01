@@ -50,7 +50,7 @@ All notable changes to Opengravity are documented here.
 - Agent tool `workspace_api`: `info`, `changed_files` and `outline` for the
   active workspace.
 - Agent tool `render_ui`: renders agent-authored HTML as an isolated card
-  (sandboxed iframe, max 50 KB) in the conversation.
+  (sandboxed iframe, max 50 KB) or a public https URL, in the conversation.
 
 ### Changed
 

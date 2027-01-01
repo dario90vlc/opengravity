@@ -656,7 +656,12 @@ Pendiente de la Fase 1:
   (sin same-origin) y `srcdoc`. Medido con CDP: tarjeta 760×355, título, sandbox
   y srcdoc correctos. Pruebas en `test/herramientas-fase2.test.mjs` (+2).
 
-Pendiente de Fase 2: MCP Apps (vistas/forms MCP en el chat) y artifacts por URL
-(abrir una URL remota como artifact; hoy `render_ui` es HTML del agente).
-`webview_browser` equivale aquí a las herramientas `browser_*` existentes sobre
-el navegador integrado (`<webview>`), no se añade una segunda capa.
+- **Artifacts por URL**: `render_ui` acepta `url` (http(s) pública; rechaza
+  localhost/red local/file:) y el iframe carga `src` en vez de `srcdoc`, con el
+  mismo `sandbox="allow-scripts"`. Pruebas en `test/herramientas-fase2.test.mjs`
+  (+1).
+
+Pendiente de Fase 2: MCP Apps (vistas/forms MCP en el chat; requiere el
+protocolo de UI de MCP y su sandbox, no está). `webview_browser` equivale aquí
+a las herramientas `browser_*` existentes sobre el navegador integrado
+(`<webview>`), no se añade una segunda capa.
