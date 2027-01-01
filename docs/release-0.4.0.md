@@ -1,10 +1,12 @@
 # Publicar Opengravity 0.4.0
 
-Estado: **artefactos listos y verificados**; falta subir los assets y publicar
-la release en GitHub (no hay `gh` instalado en esta máquina). `main` y el tag
-`v0.4.0` se empujan a `origin`.
+Estado: **publicada** el 2027-01-01:
+<https://github.com/dario90vlc/opengravity/releases/tag/v0.4.0>
 
-Commit del tag: el último de `main` al etiquetar `v0.4.0`.
+Commit y tag: `25aaaba` (`v0.4.0`), empujados a `origin`; la release tiene los
+cinco assets de la tabla y sus `digest` de GitHub coinciden con los SHA-256
+locales (`Opengravity-Setup-0.4.0.exe` `5238bbdb…`, `Opengravity-0.4.0.exe`
+`417e2c1b…`).
 Verificación: `npm test` en entorno limpio → **750 pruebas, 749 pasan, 0 fallan,
 1 skip (WSL)**; `npm run verify:installer` → «entregable, con lo avisado a la
 vista» e instalación/arranque/terminal/cierre/desinstalación NSIS en verde.
@@ -34,15 +36,14 @@ Hechos:
    fuentes, huellas, `latest.yml`), instala en silencio en una carpeta temporal,
    arranca con CDP, verifica el selector «No Project», lanza un comando de
    terminal, cierra sin huérfanos y desinstala.
-4. Push de `main` y del tag `v0.4.0` a `origin`.
-
-Pendientes (requieren navegador o credenciales):
-
-5. Crear la release de GitHub para el tag `v0.4.0` y subir los cinco assets de
-   la tabla. `latest.yml` y `.blockmap` viajan en la release: es lo que consulta
-   el actualizador de la app instalada.
-6. Comprobar después de subir: el `sha512`/`size` de `latest.yml` coinciden con
-   el Setup, y los `digest` de GitHub coinciden con `SHA256SUMS.txt`.
+4. Push de `main` (`25aaaba`) y del tag `v0.4.0` a `origin`.
+5. Release de GitHub creada como borrador, assets subidos con `curl` (la
+   subida con `fetch` de Node caducó por `UND_ERR_HEADERS_TIMEOUT` a los 300 s)
+   y publicada: `latest.yml` y `.blockmap` viajan en la release, que es lo que
+   consulta el actualizador de la app instalada.
+6. Comprobado después de subir: el `sha512`/`size` de `latest.yml` coinciden con
+   el Setup y los `digest` de GitHub coinciden con `SHA256SUMS.txt` y con los
+   SHA-256 locales de los cinco assets.
 
 ```bash
 npm run verify:release
