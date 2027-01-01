@@ -1822,6 +1822,21 @@ function makeRunCommandTool(getCwd, getPrefs) {
         };
       }
       const entorno = sanearEntorno(process.env);
+      // Variables de entorno del usuario (Ajustes › Entornos), «CLAVE=valor» por línea.
+      // No pisan las del sistema y nunca llevan secretos (sanearEntorno los filtra).
+      for (const linea of String(prefs?.envVars ?? '').split(/\r?\n/)) {
+        const corte = linea.indexOf('=');
+        if (corte <= 0) continue;
+        const clave = linea.slice(0, corte).trim();
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(clave)) continue;
+        entorno[clave] = linea.slice(corte + 1);
+      }
+      // El bloqueo de secretos manda sobre la lista del usuario.
+      for (const clave of Object.keys(entorno)) {
+        if (/(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH)/i.test(clave) && !(clave in process.env)) {
+          delete entorno[clave];
+        }
+      }
 
       const id = `cmd-${++contadorTareas}`;
       const taskName = String(args.taskName ?? args.toolSummary ?? args.summary ?? command.slice(0, 40));

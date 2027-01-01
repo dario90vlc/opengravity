@@ -48,6 +48,7 @@
     sounds: false,
     volume: 100,
     remoteControl: false,
+    envVars: '',
     ssh: { host: '', port: 22, user: '', remotePath: '/', keyPath: '', hostFingerprint: '' },
     uiLanguage: 'auto',
   };
@@ -103,6 +104,10 @@
     browser: {
       title: 'Browser',
       subtitle: 'Configure built-in browser, link opening, and browser subagent preferences.',
+    },
+    environments: {
+      title: 'Environments',
+      subtitle: 'Variables de entorno y reglas de red que usan los comandos del agente.',
     },
     conversations: {
       title: 'Conversations',
@@ -2327,6 +2332,40 @@
     ];
   }
 
+  /** 2.43.1: Ajustes › Entornos (variables de entorno y secretos de red). */
+  function renderEnvironments() {
+    const area = makeTextarea({
+      value: prefs.envVars ?? '',
+      placeholder: 'NODE_ENV=development\nAPI_BASE=https://api.ejemplo.test',
+      onCommit: (value) => setPref('envVars', value),
+    });
+
+    return [
+      makeSection({
+        title: 'Environment Variables',
+        desc: 'CLAVE=valor por línea. Se añaden a los comandos del agente; PATH y las variables del sistema no se pisan.',
+        rows: [
+          makeRow({
+            label: 'Variables',
+            desc: 'Las claves con KEY, TOKEN, SECRET, PASSWORD, CREDENTIAL o AUTH se ignoran: para secretos usa Secretos de red.',
+            control: area,
+          }),
+        ],
+      }),
+      makeSection({
+        title: 'Network Secrets',
+        desc: 'Reglas de dominios permitidos y denegados para las herramientas de red.',
+        rows: [
+          makeRow({
+            label: 'Network access rules',
+            desc: 'Lo denegado tiene prioridad.',
+            control: makeButton({ label: 'Open', onClick: () => selectSection('network') }),
+          }),
+        ],
+      }),
+    ];
+  }
+
   const RENDERERS = {
     general: renderGeneral,
     account: renderAccount,
@@ -2337,6 +2376,7 @@
     models: renderModels,
     permissions: renderPermissions,
     browser: renderBrowser,
+    environments: renderEnvironments,
     customizations: renderCustomizations,
     application: renderApplication,
     shortcuts: renderShortcuts,

@@ -8595,7 +8595,16 @@ async function boot() {
     event.stopPropagation();
     abrirOpcionesBarraLateral(event.currentTarget);
   });
-  els.btnOpenWorkspace.addEventListener('click', changeWorkspace);
+  // 2.43.1: el «+» de Projects abre «Nuevo proyecto / Host SSH…».
+  els.btnOpenWorkspace.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    openContextMenu(rect.left, rect.bottom + 4, [
+      { label: 'New Project', onClick: () => changeWorkspace() },
+      // La configuración de host SSH vive en Ajustes › General › SSH Remote.
+      { label: 'SSH Host…', onClick: () => window.SettingsUI.open('general') },
+    ]);
+  });
   els.btnToggleTop?.addEventListener('click', toggleSidebar);
   els.btnSearch.addEventListener('click', () => toggleSearch());
 

@@ -25,6 +25,12 @@ All notable changes to Opengravity are documented here.
 - Side panel new-tab: search reads “Search or enter a URL” and the cards are
   Open File / Terminal / Browser / Plugins; **More actions** opens Plugins, and
   the sidebar entry is Plugins (Complementos in Spanish) as in 2.43.1.
+- **Automatic** permission preset now decides by risk: routine commands and
+  in-workspace writes run without asking, destructive commands, paths outside
+  the workspace and MCP tools ask for review (Turbo unchanged).
+- Settings → **Environments**: user environment variables (KEY=value per line,
+  secret-looking keys dropped) passed to `run_command`, plus a shortcut to the
+  network access rules. Projects “+” opens New Project / SSH Host…
 
 ### Changed
 

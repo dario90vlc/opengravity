@@ -68,6 +68,7 @@ const sshfs = require('./sshfs.cjs');
 const remoteProject = new RemoteProject(sshRemoto.workspace);
 const { diffLines, compactDiff } = require('./diff.cjs');
 const { conMonitorDeSeguridad } = require('./guardian.cjs');
+const { decideAuto } = require('./permisos-auto.cjs');
 const { entornoDePlugin } = require('./plugin-env.cjs');
 const { crearCola } = require('./session-queue.cjs');
 const {
@@ -950,10 +951,15 @@ function guardTool(tool, preset, prefs, getWindow) {
       const presetAsks =
         (preset === 'Request Review' || preset === 'Default') &&
         (writes || esComando() || esProgramacion);
+      // «Auto (Preview)»: decide por riesgo (permisos-auto.cjs) en vez de no preguntar nunca.
+      const autoAsks =
+        preset === 'Auto (Preview)' &&
+        !decideAuto({ tool: { name: tool.name, mcp: tool.mcp === true }, args, cwd: ctx?.cwd ?? state.cwd }).allow;
       const needsAsk =
         explicit === 'ask' ||
         (explicit === 'inherit' &&
           (presetAsks ||
+            autoAsks ||
             // Una tool MCP es opaca: no sabemos si lee, escribe o ejecuta.
             (tool.mcp === true &&
               (preset === 'Request Review' || preset === 'Default'))));

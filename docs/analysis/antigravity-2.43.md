@@ -539,6 +539,21 @@ Aplicado y medido en vivo con CDP (Opengravity 0.3.1 + cambios, ventana
   (2.43: 571,8×32 con el panel de 590 px; la medida depende del ancho del panel).
   «Más acciones» abre Complementos; la entrada de la barra lateral pasa a
   llamarse Complementos (antes Personalizaciones).
+- **Preset «Automático» con semántica real** (`electron/permisos-auto.cjs` +
+  `guardTool`): decide sin diálogo lo rutinario y pide revisión para comandos
+  destructivos (`rm`, `del`, `format`, `kill`, `git push --force`,
+  `git reset --hard`, `iex`/`curl | bash`, `reg add`…), rutas fuera del
+  workspace (en la escritura, en `cwd` o en la línea de comandos) y
+  herramientas MCP. Turbo sigue sin preguntar; Solicitar revisión pregunta por
+  toda escritura/comando/red. 6 pruebas nuevas (`test/permisos-auto.test.mjs`).
+- **Ajustes › Entornos** (`data-section="environments"`): variables de entorno
+  del usuario (`prefs.envVars`, «CLAVE=valor» por línea) que `run_command`
+  añade al entorno —las claves con KEY/TOKEN/SECRET/PASSWORD/CREDENTIAL/AUTH se
+  descartan— y acceso directo a «Reglas de acceso a la red». Medido en vivo:
+  la sección abre con el textarea y «Abrir» navega a la sección de red
+  («Reglas de acceso a la red»). 2 pruebas nuevas (`test/entorno-vars.test.mjs`).
+- **Projects «+»**: menú «Nuevo proyecto / Host SSH…» (antes abría el diálogo
+  de carpeta directamente); Host SSH… abre Ajustes › General › SSH Remote.
 
 Sin medir en vivo (requieren más datos o backend): variante de saludo A/B,
 modelo Helium, etiqueta de cuenta, Voz, Uso/planes, Marketplace/Complementos,
@@ -555,11 +570,10 @@ Pendiente de la Fase 1:
 - Página de **Combinaciones de teclas**: lista ya los atajos implementados;
   faltan los de pestañas/foco/selección de 2.43 (`Ctrl+T/W`, `Ctrl+L`,
   `Ctrl+F`, `Ctrl+D` cancelar, `Ctrl+E` pregunta paralela, `Alt+↑/↓`…).
-- Ajustes → **Navegador** con «Abrir enlaces en / Ubicación de descargas /
-  Datos de navegación / Reglas de actuación» y **Entornos** con Control remoto /
-  Secretos de red / Variables de entorno / WSL.
-- En la barra lateral: secciones Sin leer / Inactivo y contadores; el menú de
-  creación de proyecto «Nuevo proyecto / Host SSH…».
-- Presets Turbo Default / Automático con semántica real en el motor (lo que
-  sigue pendiente de 2.36): hoy `Auto (Preview)` y `Turbo` no preguntan.
-- Fase 2+ (herramientas, hooks, orquestación) sin empezar.
+- Ajustes → **Navegador**: existe (Abrir enlaces en / Ubicación de descargas /
+  Datos de navegación) pero falta «Reglas de actuación» como tabla propia.
+- Ajustes → **Entornos**: faltan WSL y Control remoto (no hay backend que los
+  use; no se pinta un interruptor que no hace nada).
+- En la barra lateral: secciones Sin leer / Inactivo y contadores.
+- Controles de ventana propios en la cabecera (hoy `titleBarOverlay` nativo).
+- Fase 2+ (herramientas, hooks, orquestación) sin empezar: ver §5.
