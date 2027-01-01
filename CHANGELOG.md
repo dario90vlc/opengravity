@@ -79,10 +79,10 @@ All notable changes to Opengravity are documented here.
   Swarm with a cost warning): orchestrator + followers, and Battle Mode that
   creates one worktree per candidate (2–4) plus a judge, with partial-failure
   cleanup.
- - Settings → Environments → WSL **Conectar** button: probes the distro
-   (`wsl.exe -d <distro> -- echo ok`), enables WSL on success and shows the real
-   error on failure (output decoded as UTF-16LE, as `wsl.exe` writes it).
-   Settings → Application → SSH Remote: saved hosts (Save host / Use / Remove).
+- Settings → Environments → WSL **Conectar** button: probes the distro
+  (`wsl.exe -d <distro> -- echo ok`), enables WSL on success and shows the real
+  error on failure (output decoded as UTF-16LE, as `wsl.exe` writes it).
+  Settings → Application → SSH Remote: saved hosts (Save host / Use / Remove).
 - **Workspace-scoped tool permissions from Settings**: Tool Permissions shows
   two selectors per tool (global and this project) and the effective permission
   with its source. `tools:set-permission` validates the scope (`GLOBAL` /
@@ -90,6 +90,9 @@ All notable changes to Opengravity are documented here.
   is resolved with `realpath` (junctions, 8.3 names).
 - Notebook executions no longer leak the temporary script folder in stored
   error tracebacks (`<temporal>` placeholder).
+- `run_command` spawns `wsl.exe` with `WSL_UTF8=1`, so WSL diagnostics are
+  readable on any machine and the WSL test skips/works without `WSL_UTF8`
+  already exported in the environment.
 
 ### Changed
 

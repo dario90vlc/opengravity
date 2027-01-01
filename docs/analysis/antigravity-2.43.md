@@ -723,7 +723,7 @@ Pendiente de la Fase 1:
   `__codigoCuaderno`), y `guardTool` registra snapshot para «deshacer». En la
   puerta, `execute` cuenta como comando (VETTED/AUTO preguntan), nunca como
   escritura; en el CLI solo lo autorizan reglas `command`. Pruebas:
-  `test/notebook.test.mjs` (37; python real si está instalado, bash simulado).
+  `test/notebook.test.mjs` (38; python real si está instalado, bash simulado).
 - **Swarm y Battle Mode** (`electron/swarm.cjs` + herramienta `swarm` en
   `main.cjs`): `action=list` muestra roles y estado; `create` devuelve
   orquestador + seguidores (1-8, por defecto 3) con la tarea incrustada;
@@ -756,11 +756,14 @@ Pendiente de la Fase 1:
     `test/permisos-puerta.test.mjs` (14).
   - **Error de WSL legible**: `decodificarWsl` (`electron/wsl.cjs`) lee la
     salida de `wsl.exe` como UTF-16LE (con o sin BOM) o UTF-8; se usa en
-    `probarDistro` (con `encoding: 'buffer'`) y en `wsl:list`. Pruebas:
+    `probarDistro` (con `encoding: 'buffer'`) y en `wsl:list`. En `run_command`
+    con WSL activo se lanza `wsl.exe` con `WSL_UTF8=1` para que sus diagnósticos
+    salgan en UTF-8 (si no, `chunk.toString()` los volvía ilegibles y el test de
+    `test/entorno-vars.test.mjs` fallaba en un entorno sin `WSL_UTF8`). Pruebas:
     `test/wsl.test.mjs` (9).
   - **Tracebacks sin rutas temporales**: `ocultarCarpetaTemporal` sustituye la
     carpeta `og-nb-*` por `<temporal>` en las salidas guardadas de las celdas.
-    Pruebas: `test/notebook.test.mjs` (39).
+    Pruebas: `test/notebook.test.mjs` (38).
   - Etiqueta «Connection» traducida (`renderer/i18n-strings.js`).
 
 Pendiente de Fase 3: verificar SSH contra un host real (no hay ninguno en esta

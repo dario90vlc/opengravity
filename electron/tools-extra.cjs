@@ -1897,7 +1897,9 @@ function makeRunCommandTool(getCwd, getPrefs) {
           child = spawn(
             'wsl.exe',
             ['-d', distroWsl, '--cd', rutaWsl, '--', 'bash', '-lc', command],
-            { cwd, windowsHide: true, env: entorno },
+            // wsl.exe escribe sus propios diagnósticos en UTF-16LE, que
+            // `chunk.toString()` (UTF-8) vuelve ilegibles; WSL_UTF8=1 lo deja en UTF-8.
+            { cwd, windowsHide: true, env: { ...entorno, WSL_UTF8: '1' } },
           );
         } else if (process.platform === 'win32') {
           /*
