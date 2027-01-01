@@ -58,6 +58,8 @@ function accionesDe(tool: string, args: Record<string, unknown>): Accion[] {
     if (tool === 'edit_notebook') {
       const accion = String(args.action ?? '').toLowerCase();
       if (['list', 'get'].includes(accion)) return ['read_file'];
+      // Ejecutar celdas corre código: solo las reglas de comando lo autorizan.
+      if (accion === 'execute') return ['command'];
     }
     return ['write_file', 'read_file'];
   }

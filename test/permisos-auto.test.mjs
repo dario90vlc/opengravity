@@ -57,4 +57,33 @@ describe('preset Auto', () => {
     assert.equal(decideAuto({ tool: 'read_file', args: { path: 'a.ts' }, cwd }).allow, true);
     assert.equal(decideAuto({ tool: 'generate_image', args: { prompt: 'x' }, cwd }).allow, true);
   });
+
+  test('ejecutar un cuaderno se trata como comando, no como escritura', () => {
+    const { evaluarPuerta } = modulo('permisos-auto');
+    const args = { action: 'execute', path: 'a.ipynb' };
+    assert.equal(decideAuto({ tool: 'edit_notebook', args, cwd }).allow, false);
+
+    const revisar = evaluarPuerta({ preset: 'Request Review', prefs: {}, tool: { name: 'edit_notebook' }, args, cwd });
+    assert.equal(revisar.writes, false);
+    assert.equal(revisar.needsAsk, true);
+
+    const turbo = evaluarPuerta({ preset: 'Turbo', prefs: {}, tool: { name: 'edit_notebook' }, args, cwd });
+    assert.equal(turbo.needsAsk, false);
+  });
+
+  test('swarm: create y battle se revisan; list es lectura', () => {
+    const { evaluarPuerta } = modulo('permisos-auto');
+    for (const action of ['create', 'battle']) {
+      const args = { action, task: 'algo' };
+      assert.equal(decideAuto({ tool: 'swarm', args, cwd }).allow, false, action);
+      const revisar = evaluarPuerta({ preset: 'Request Review', prefs: {}, tool: { name: 'swarm' }, args, cwd });
+      assert.equal(revisar.needsAsk, true, action);
+      const turbo = evaluarPuerta({ preset: 'Turbo', prefs: {}, tool: { name: 'swarm' }, args, cwd });
+      assert.equal(turbo.needsAsk, false, action);
+    }
+    const listar = { action: 'list' };
+    assert.equal(decideAuto({ tool: 'swarm', args: listar, cwd }).allow, true);
+    const revisarList = evaluarPuerta({ preset: 'Request Review', prefs: {}, tool: { name: 'swarm' }, args: listar, cwd });
+    assert.equal(revisarList.needsAsk, false);
+  });
 });

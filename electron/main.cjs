@@ -72,7 +72,7 @@ const sshfs = require('./sshfs.cjs');
 const remoteProject = new RemoteProject(sshRemoto.workspace);
 const { diffLines, compactDiff } = require('./diff.cjs');
 const { conMonitorDeSeguridad } = require('./guardian.cjs');
-const { decideAuto } = require('./permisos-auto.cjs');
+const { evaluarPuerta, permisoExplicito } = require('./permisos-auto.cjs');
 const { entornoDePlugin } = require('./plugin-env.cjs');
 const { crearCola } = require('./session-queue.cjs');
 const {
@@ -894,48 +894,27 @@ function guardTool(tool, preset, prefs, getWindow) {
   // Plan y subagente tienen su propio flujo: sus herramientas ya piden permiso.
   if (tool.name === 'present_plan' || tool.name === 'browser_task') return tool;
 
-  const explicit = prefs.toolPermissions?.[tool.name] ?? 'inherit';
-
-  if (explicit === 'deny') {
-    return {
-      ...tool,
-      async execute() {
-        return { content: `La herramienta ${tool.name} está denegada en Ajustes › Tool Permissions.`, isError: true };
-      },
-    };
-  }
-
-  /*
-   * `edit_notebook` solo escribe en add/update/delete/create: list y get son
-   * lecturas. Antes la herramienta entera se colaba sin permiso ni checkpoint.
-   * `run_workflow` ejecuta código y se trata como comando, igual que run_command.
-   */
-  const esMutacion = (args) => {
-    if (tool.name === 'edit_notebook') {
-      return ['add', 'update', 'delete', 'create'].includes(
-        String(args?.action ?? '').toLowerCase(),
-      );
-    }
-    return (
-      tool.name === 'write_file' ||
-      tool.name === 'edit_file' ||
-      tool.name === 'multi_replace'
-    );
-  };
-  const esComando = () =>
-    tool.name === 'run_command' ||
-    tool.name === 'run_workflow' ||
-    tool.name === 'run_extension_code' ||
-    tool.name === 'run_tests' ||
-    tool.name === 'generate_image';
-
-  // Programar es una mutación persistente: aunque no escriba en el workspace,
-  // debe pasar por la puerta de permisos.
-  const esProgramacion = tool.name === 'notify_user' || tool.name === 'schedule';
-
   return {
     ...tool,
     async execute(args, ctx) {
+      /*
+       * Puerta de permisos (permisos-auto.cjs): ámbito WORKSPACE > permiso
+       * global por herramienta > preset. Acepta los nombres 2.43 (VETTED,
+       * AUTO, NONE) y los históricos de la UI («Request Review», «Auto
+       * (Preview)», «Turbo»).
+       */
+      const puerta = evaluarPuerta({
+        preset,
+        prefs,
+        tool: { name: tool.name, mcp: tool.mcp === true },
+        args,
+        cwd: ctx?.cwd ?? state.cwd,
+      });
+
+      if (puerta.explicit === 'deny') {
+        return { content: `La herramienta ${tool.name} está denegada en Ajustes › Tool Permissions.`, isError: true };
+      }
+
       /*
        * Un subagente de una conversación anterior no puede seguir tocando el
        * workspace de la conversación abierta. Sus escrituras ya no tienen un
@@ -947,29 +926,13 @@ function guardTool(tool, preset, prefs, getWindow) {
           isError: true,
         };
       }
-      const writes = esMutacion(args);
-      /*
-       * «Pedir revisión» es para acciones que cambian algo: escrituras,
-       * comandos y red. Antes preguntaba también por cada lectura, así que
-       * abrir un fichero costaba un diálogo nativo.
-       */
-      const presetAsks =
-        (preset === 'Request Review' || preset === 'Default') &&
-        (writes || esComando() || esProgramacion);
-      // «Auto (Preview)»: decide por riesgo (permisos-auto.cjs) en vez de no preguntar nunca.
-      const autoAsks =
-        preset === 'Auto (Preview)' &&
-        !decideAuto({ tool: { name: tool.name, mcp: tool.mcp === true }, args, cwd: ctx?.cwd ?? state.cwd }).allow;
-      const needsAsk =
-        explicit === 'ask' ||
-        (explicit === 'inherit' &&
-          (presetAsks ||
-            autoAsks ||
-            // Una tool MCP es opaca: no sabemos si lee, escribe o ejecuta.
-            (tool.mcp === true &&
-              (preset === 'Request Review' || preset === 'Default'))));
+      const writes = puerta.writes;
+      const needsAsk = puerta.needsAsk;
 
       if (!needsAsk && !writes) {
+        // Ejecutar celdas escribe salidas en el .ipynb sin pasar por la rama de
+        // escrituras: el snapshot se toma aquí para que «deshacer» lo cubra.
+        if (tool.name === 'edit_notebook') await registrarSnapshotDeEscritura(args, ctx);
         return tool.name === 'run_command'
           ? ejecutarComandoConSnapshot(tool, args, ctx)
           : tool.execute(args, ctx);
@@ -1000,16 +963,22 @@ function guardTool(tool, preset, prefs, getWindow) {
         return executeWriteWithDiff(tool, args, ctx, getWindow(), needsAsk);
       }
 
+      let detalle = JSON.stringify(args, null, 2).slice(0, 400);
+      if (tool.name === 'edit_notebook' && String(args?.action ?? '').toLowerCase() === 'execute') {
+        // Ejecutar celdas corre código del .ipynb: el usuario debe verlo antes de aprobar.
+        detalle = await detalleDeEjecucionNotebook(args, ctx);
+      }
       const approved = await askPermission(
         getWindow(),
         `El agente quiere ejecutar «${tool.name}»`,
-        JSON.stringify(args, null, 2).slice(0, 400),
+        detalle,
       );
 
       if (!approved) {
         return { content: `El usuario denegó la herramienta ${tool.name}.`, isError: true };
       }
 
+      if (tool.name === 'edit_notebook') await registrarSnapshotDeEscritura(args, ctx);
       return tool.name === 'run_command'
         ? ejecutarComandoConSnapshot(tool, args, ctx)
         : tool.execute(args, ctx);
@@ -1027,6 +996,19 @@ function guardTool(tool, preset, prefs, getWindow) {
  * Hace falta porque en los presets que no piden revisión el flujo del diff no se
  * ejecuta, y sin esto no habría nada que deshacer.
  */
+/** Detalle del diálogo de permiso para `edit_notebook(execute)`: incluye las celdas. */
+async function detalleDeEjecucionNotebook(args, ctx) {
+  const base = JSON.stringify(args, null, 2).slice(0, 400);
+  try {
+    const notebook = require('./notebook.cjs');
+    const absoluta = path.resolve(ctx?.cwd ?? state.cwd, String(args?.path ?? ''));
+    const cuaderno = JSON.parse(await fsp.readFile(absoluta, 'utf8'));
+    return `${base}\n\n${notebook.detalleDeEjecucion(cuaderno, args)}`;
+  } catch (error) {
+    return `${base}\n\n(no se pudo leer el cuaderno: ${error?.message ?? error})`;
+  }
+}
+
 async function registrarSnapshotDeEscritura(args, ctx) {
   const relativa = String(args.path ?? '');
   if (relativa.length === 0) return;
@@ -3963,6 +3945,15 @@ ipcMain.handle('wsl:list', () => new Promise((resolve) => {
   });
 }));
 
+/** Prueba que la distro WSL responde («Conectar» en Ajustes › Entornos). */
+ipcMain.handle('wsl:test', async (_event, distro) => {
+  if (process.platform !== 'win32') {
+    return { ok: false, distro: '', error: 'WSL solo está disponible en Windows' };
+  }
+  const { probarDistro } = require('./wsl.cjs');
+  return probarDistro(distro ?? state.prefs.wslDistro);
+});
+
 ipcMain.handle('window:minimize', () => {
   mainWindow?.minimize();
 });
@@ -4290,12 +4281,23 @@ ipcMain.handle('tools:list', async () => {
       name: 'run_tests',
       description: 'Ejecuta la suite de tests del proyecto y devuelve un resumen.',
     },
+    {
+      name: 'teamwork',
+      description: 'Plantillas de equipo multi-agente y modelos por rol.',
+    },
+    {
+      name: 'swarm',
+      description: 'Swarm y Battle Mode: orquestación de subagentes y candidatos en worktrees.',
+    },
   );
 
   return all.map((tool) => ({
     name: tool.name,
     description: tool.description,
+    // `permission` es el permiso global que edita Ajustes › Tool Permissions;
+    // `effectivePermission` incluye el ámbito WORKSPACE del proyecto abierto.
     permission: state.prefs.toolPermissions?.[tool.name] ?? 'inherit',
+    effectivePermission: permisoExplicito(state.prefs, tool.name, state.cwd),
   }));
 });
 
@@ -4329,6 +4331,12 @@ ipcMain.handle('skills:list', async () => {
   }));
 
   return [...disco, ...fijas];
+});
+
+/** Plantillas de equipo (de fábrica y personalizadas) para Ajustes › Teamwork. */
+ipcMain.handle('teamwork:templates', async () => {
+  const teamwork = require('./teamwork.cjs');
+  return teamwork.listarPlantillasCompletas(state.prefs.teamworkTemplates ?? {});
 });
 
 /** Perfil local. */
@@ -5555,6 +5563,23 @@ const manejarChatSend = async (event, payload) => {
     // sin gancho, el agente sigue funcionando con command_status
   }
 
+  const comandoDeEjecucion = state.remote?.direct
+    ? makeRemoteCommandTool()
+    : makeRunCommandTool(() => state.cwd, () => state.prefs);
+
+  /*
+   * La ejecución de cuadernos corre su comando por el mismo monitor y hooks que
+   * run_command (sin la puerta de permisos: la de edit_notebook ya pasó). Así
+   * las reglas y hooks de run_command ven la ejecución y su código.
+   */
+  const ejecutarComandoDeCuaderno = (args, ctx) => {
+    const envuelto = conHooks(
+      conMonitorDeSeguridad(comandoDeEjecucion, opcionesMonitor),
+      hookOptions,
+    );
+    return envuelto.execute(args, ctx);
+  };
+
   const baseTools = [
     ...fileSystemTools,
     makeSearchFilesTool(() => state.cwd),
@@ -5562,7 +5587,20 @@ const manejarChatSend = async (event, payload) => {
     makeCodeSearchTool(codeIndex, () => state.cwd),
     makeEditFileTool(() => state.cwd),
     makeMultiReplaceTool(() => state.cwd),
-    makeEditNotebookTool(() => state.cwd),
+    makeEditNotebookTool(() => state.cwd, {
+      ejecutar: (command, ctx, opciones) => {
+        const args = { command, __esperarHastaTerminar: true };
+        if (opciones?.cwd) {
+          args.cwd = state.remote?.direct
+            ? path.relative(state.cwd, opciones.cwd) || '.'
+            : opciones.cwd;
+        }
+        if (typeof opciones?.codigo === 'string' && opciones.codigo.length > 0) {
+          args.__codigoCuaderno = opciones.codigo;
+        }
+        return ejecutarComandoDeCuaderno(args, ctx);
+      },
+    }),
     makeGenerateImageTool(() => state.cwd),
     ...(state.remote?.direct ? [makeRemoteCommandTool()] : [makeRunCommandTool(() => state.cwd, () => state.prefs)]),
     makeUpdateStepsTool((steps, ctx) =>
@@ -7139,7 +7177,7 @@ const manejarChatSend = async (event, payload) => {
       const tw = require('./teamwork.cjs');
       const roles = tw.rolesDeModelo({ ...prefs, model: state.model });
       if (String(args?.action ?? 'list') === 'list') {
-        const lineas = tw.listarPlantillas().map(
+        const lineas = tw.listarPlantillas(prefs.teamworkTemplates ?? {}).map(
           (p) => `- ${p.id}: ${p.nombre} — ${p.descripcion} (roles: ${p.roles.join(', ')})`,
         );
         return {
@@ -7159,7 +7197,83 @@ const manejarChatSend = async (event, payload) => {
     },
   };
 
-  const guardedTools = [planTool, askQuestionTool, askUserTool, enterPlanTool, invokeSubagentTool, defineSubagentTool, manageSubagentTool, makeSendMessageTool(), scheduleTool, notifyUserTool, runTestsTool, browserSubagent, teamworkTool, ...baseTools].map(envolverTool);
+  // Swarm y Battle Mode (2.43.1): orquestación de subagentes tras flag
+  // (`swarmEnabled` en Ajustes › Complementos › Swarm) y con aviso de coste.
+  const swarmTool = {
+    name: 'swarm',
+    description:
+      'Swarm y Battle Mode: action=list muestra roles y el estado; action=create arma un ' +
+      'equipo de seguidores con un orquestador; action=battle (Battle Mode) crea N worktrees, ' +
+      'devuelve un candidato por worktree y un juez que elige ganador. El coste de API se ' +
+      'multiplica por cada candidato. Requiere activar Swarm en Ajustes › Complementos.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'create', 'battle'], description: 'Acción.' },
+        task: { type: 'string', description: 'Tarea para los agentes.' },
+        followers: { type: 'number', description: 'Seguidores del Swarm (1-8, por defecto 3).' },
+        candidates: { type: 'number', description: 'Candidatos de Battle Mode (2-4, por defecto 2).' },
+        maxTurns: { type: 'number', description: 'Turnos máximos por candidato (1-50, por defecto 12).' },
+      },
+      required: ['action'],
+    },
+    async execute(args) {
+      const swarm = require('./swarm.cjs');
+      const accion = String(args?.action ?? 'list').toLowerCase();
+      const habilitado = prefs.swarmEnabled === true;
+
+      if (accion === 'list') {
+        const lineas = swarm.listarRolesSwarm().map((r) => `- ${r.rol}: ${r.titulo} — ${r.descripcion}`);
+        return {
+          content:
+            `Swarm ${habilitado ? 'activado' : 'desactivado (Ajustes › Complementos › Swarm; cada subagente consume turnos de API)'}.\n` +
+            `Roles:\n${lineas.join('\n')}`,
+        };
+      }
+      if (!habilitado) {
+        return {
+          content:
+            'Swarm está desactivado. Actívalo en Ajustes › Complementos › Swarm para usar ' +
+            'action=create o action=battle (aviso: cada candidato multiplica el coste de API).',
+          isError: true,
+        };
+      }
+
+      if (accion === 'create') {
+        const plan = swarm.construirSwarm(String(args?.task ?? ''), { seguidores: args?.followers });
+        if (!plan) return { content: 'Falta la tarea.', isError: true };
+        const seguidores = plan.seguidores
+          .map((s) => `## ${s.rol} (${s.titulo})\n${s.prompt}`)
+          .join('\n\n');
+        return {
+          content: `${plan.avisoCoste}\n\n## orquestador (${plan.orquestador.titulo})\n${plan.orquestador.prompt}\n\n${seguidores}`,
+        };
+      }
+
+      if (accion === 'battle') {
+        const plan = await swarm.prepararBatalla({
+          cwd: state.cwd,
+          tarea: String(args?.task ?? ''),
+          candidatos: args?.candidates,
+          maxTurnos: args?.maxTurns,
+        });
+        if (!plan.ok) return { content: plan.motivo, isError: true };
+        const brazos = plan.candidatos
+          .map((c) => `- ${c.id}: rama ${c.rama}, worktree ${c.worktree}`)
+          .join('\n');
+        const prompts = plan.candidatos
+          .map((c) => `## ${c.id} (${c.titulo})\n${c.prompt}`)
+          .join('\n\n');
+        return {
+          content: `${plan.avisoCoste}\n\nCandidatos:\n${brazos}\n\n${prompts}\n\n## juez (${plan.juez.titulo})\n${plan.juez.prompt}`,
+        };
+      }
+
+      return { content: `Acción desconocida: ${accion}. Usa list, create o battle.`, isError: true };
+    },
+  };
+
+  const guardedTools = [planTool, askQuestionTool, askUserTool, enterPlanTool, invokeSubagentTool, defineSubagentTool, manageSubagentTool, makeSendMessageTool(), scheduleTool, notifyUserTool, runTestsTool, browserSubagent, teamworkTool, swarmTool, ...baseTools].map(envolverTool);
 
   const tools = new ToolRegistry().registerAll(guardedTools);
 

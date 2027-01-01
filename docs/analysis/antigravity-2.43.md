@@ -687,10 +687,64 @@ Pendiente de la Fase 1:
   Herramienta `teamwork` (`list` / `create`) registrada en el bucle principal,
   que muestra plantillas y modelo por rol. Pruebas: `test/teamwork.test.mjs`
   (11).
+- **Permisos por ámbito y presets 2.43** (`electron/permisos-auto.cjs` + puerta
+  `guardTool` en `main.cjs`): `normalizarPreset` acepta `VETTED`/`AUTO`/`NONE`
+  (y los nombres de la UI «Request Review»/«Auto (Preview)»/«Turbo» como
+  alias); el ámbito `WORKSPACE` lee   `prefs.workspacePermissions[cwd][tool]`
+  (ruta normalizada, sin separador final y en minúsculas en Windows) con
+  precedencia workspace > permiso global por herramienta > preset; un `deny`
+  global no se levanta desde el workspace. Un preset desconocido cierra en
+  fallo (`VETTED`): no degrada a Turbo. `tools:list` devuelve `permission` (el
+  permiso global que edita Ajustes) y `effectivePermission` (con el ámbito del
+  proyecto abierto); el catálogo se relee al abrir Tool Permissions. Pruebas:
+  `test/permisos-puerta.test.mjs` (13), `test/permisos-auto.test.mjs` (8).
 
-Pendiente de Fase 3: scopes `WORKSPACE` y presets `VETTED`/`NONE` en la puerta
-de permisos, plantillas de Teamwork editables desde Ajustes, SSH/WSL completos
-(SSH ya tiene sección/acciones; WSL bloqueado por virtualización en esta
-máquina), notebooks de ejecución, Swarm/Battle Mode. Fase 4 (Electron 44): no
-abordada; exige actualizar la dependencia y reempaquetar, con riesgo de romper
-la LAN de pruebas sin poder medir el instalador aquí.
+- **Teamwork editable desde Ajustes** (`renderer/settings.js` subpanel
+  `teamwork` dentro de Complementos; IPC `teamwork:templates` en `main.cjs` +
+  preload; `electron/teamwork.cjs`): modelos por rol (`prefs.modelRoles`,
+  vacío = modelo actual), lista de plantillas con origen Integrada / Modificada
+  / Personalizada, editor de nombre, descripción y prompt por miembro,
+  «Restablecer» en las modificadas, «Eliminar» en las propias y «Nueva» (dos
+  roles). `normalizarPlantilla` sanea las de `prefs.teamworkTemplates` (id,
+  rol, longitudes, deduplicación, máximo 8 miembros) y la herramienta
+  `teamwork list` ya incluye las personalizadas. Medido en vivo con CDP:
+  lista las 3 integradas, editar guarda el override, aparece «Modificada» +
+  «Restablecer» y restablecer lo borra. Pruebas: `test/teamwork.test.mjs` (18).
+- **Ejecución de notebooks** (`electron/notebook.cjs` acción `execute` de
+  `edit_notebook`): corre las celdas elegidas (`cellIndex` opcional; `null` =
+  todas) en **un mismo proceso** por lenguaje (`python`, `javascript` con
+  contexto `vm` compartido, `bash`), en un directorio temporal que se borra al
+  terminar; cada celda guarda su salida en `outputs` y su `execution_count`
+  (errores como `output_type: error`), y el resumen vuelve al agente. El guion
+  se ejecuta en la carpeta del cuaderno, espera hasta terminar
+  (`__esperarHastaTerminar` en `run_command`, sin pasarlo a segundo plano ni
+  despertar al agente), el diálogo de permiso muestra las celdas, el comando
+  interno pasa por el monitor de seguridad y los hooks de `run_command` (con
+  `__codigoCuaderno`), y `guardTool` registra snapshot para «deshacer». En la
+  puerta, `execute` cuenta como comando (VETTED/AUTO preguntan), nunca como
+  escritura; en el CLI solo lo autorizan reglas `command`. Pruebas:
+  `test/notebook.test.mjs` (37; python real si está instalado, bash simulado).
+- **Swarm y Battle Mode** (`electron/swarm.cjs` + herramienta `swarm` en
+  `main.cjs`): `action=list` muestra roles y estado; `create` devuelve
+  orquestador + seguidores (1-8, por defecto 3) con la tarea incrustada;
+  `battle` crea un worktree por candidato (2-4, por defecto 2; 1-50 turnos,
+  por defecto 12) con `worktree.cjs` y devuelve prompt por candidato + juez +
+  aviso de coste (el coste de API se multiplica por N). Si falla un candidato,
+  cierra los worktrees ya creados (`limpiado`). Tras el flag `swarmEnabled`
+  (Ajustes › Complementos › Swarm, con aviso de coste) y clasificada como
+  comando en la puerta (VETTED/AUTO preguntan; `list` es lectura). Pruebas:
+  `test/swarm.test.mjs` (11).
+- **WSL y SSH**: botón **Conectar** en Ajustes › Entornos › WSL (`wsl:test` →
+  `electron/wsl.cjs` `probarDistro`, `wsl.exe -d <distro> -- echo ok`): si
+  responde, selecciona la distro y activa `wslEnabled`; si no, muestra el
+  error real (en esta máquina «WSL2 no se puede iniciar porque la
+  virtualización no está habilitada», verificado en vivo). SSH: hosts
+  guardados (`prefs.sshHosts`) con Guardar host / Usar / Quitar junto a la
+  configuración de host, prueba, terminal, proyecto espejo y montaje directo.
+  Pruebas: `test/wsl.test.mjs` (6).
+
+Pendiente de Fase 3: verificar SSH contra un host real (no hay ninguno en esta
+máquina; el flujo sigue siendo el de §7/§9) y WSL en ejecución (bloqueado por
+virtualización desactivada). Fase 4 (Electron 44): no abordada; exige
+actualizar la dependencia y reempaquetar, con riesgo de romper la LAN de
+pruebas sin poder medir el instalador aquí.

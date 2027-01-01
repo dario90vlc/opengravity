@@ -168,6 +168,7 @@ contextBridge.exposeInMainWorld('api', {
   // --- Herramientas, skills, perfil ---
   listTools: () => ipcRenderer.invoke('tools:list'),
   listSkills: () => ipcRenderer.invoke('skills:list'),
+  teamworkTemplates: () => ipcRenderer.invoke('teamwork:templates'),
   getProfile: () => ipcRenderer.invoke('profile:get'),
 
   // --- Red y navegador ---
@@ -306,6 +307,7 @@ contextBridge.exposeInMainWorld('api', {
 
   /** Distros WSL instaladas (para Ajustes › Entornos). */
   wslList: () => ipcRenderer.invoke('wsl:list'),
+  wslTest: (distro) => ipcRenderer.invoke('wsl:test', distro),
 
   // --- Controles de ventana ---
   minimize: () => ipcRenderer.invoke('window:minimize'),

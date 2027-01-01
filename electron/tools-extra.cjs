@@ -2008,9 +2008,18 @@ function makeRunCommandTool(getCwd, getPrefs) {
         matarTarea(tarea);
       }
 
-      // Espera acotada: si no termina, se devuelve el id y sigue en segundo plano.
+      /*
+       * Espera acotada: si no termina, se devuelve el id y sigue en segundo
+       * plano. `__esperarHastaTerminar` (uso interno de los cuadernos) espera
+       * al cierre sin pasar a segundo plano ni despertar al agente después.
+       */
+      const sinFondo = args?.__esperarHastaTerminar === true;
       await new Promise((resolve) => {
         if (tarea.done) return resolve();
+        if (sinFondo) {
+          child.once('close', resolve);
+          return;
+        }
         const temporizador = setTimeout(resolve, esperaMs);
         child.once('close', () => {
           clearTimeout(temporizador);

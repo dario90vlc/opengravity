@@ -51,7 +51,11 @@
     envVars: '',
     wslEnabled: false,
     wslDistro: '',
+    modelRoles: {},
+    teamworkTemplates: {},
+    swarmEnabled: false,
     ssh: { host: '', port: 22, user: '', remotePath: '/', keyPath: '', hostFingerprint: '' },
+    sshHosts: [],
     uiLanguage: 'auto',
   };
 
@@ -73,6 +77,24 @@
   let mostrarTodosLosProyectos = false;
   /** Carpeta de descargas del sistema, para enseñarla mientras no haya pref. */
   let downloadDir = '';
+
+  /** Plantillas de equipo (de fábrica y personalizadas) y editor abierto. */
+  let teamworkPlantillas = [];
+  let plantillaAbierta = null;
+
+  /** Catálogo de herramientas releído al abrir Tool Permissions. */
+  let uiTools = null;
+
+  /** Relee el catálogo para que el permiso efectivo no quede anticuado al cambiar de workspace. */
+  async function cargarTools() {
+    try {
+      const lista = await window.api.listTools();
+      if (Array.isArray(lista)) uiTools = lista;
+    } catch {
+      // se queda la última copia disponible
+    }
+    if (active === 'tools' && !els.modal.hasAttribute('hidden')) render();
+  }
 
   // -------------------------------------------------------------------------
   // Descripciones de sección
@@ -161,6 +183,11 @@
     plugins: {
       title: 'Plugins',
       subtitle: 'Servidores MCP que se conectan al arrancar cada turno.',
+      parent: 'customizations',
+    },
+    teamwork: {
+      title: 'Teamwork',
+      subtitle: 'Plantillas de equipo y modelos por rol para el trabajo multi-agente.',
       parent: 'customizations',
     },
   };
@@ -1264,7 +1291,297 @@
           }),
         ],
       }),
+      makeSection({
+        title: 'Teamwork',
+        desc: 'Plantillas de equipo multi-agente y el modelo que usa cada rol.',
+        rows: [
+          makeRow({
+            label: 'Plantillas de equipo',
+            desc: 'Edita el nombre, la descripción y el encargo de cada rol, o crea equipos propios.',
+            control: makeButton({ label: 'Abrir', onClick: () => abrirTeamwork() }),
+          }),
+        ],
+      }),
+      makeSection({
+        title: 'Swarm',
+        desc: 'Orquestación de varios subagentes. Battle Mode lanza la misma tarea en varios worktrees en paralelo: el coste de API se multiplica por cada candidato.',
+        rows: [
+          makeRow({
+            label: 'Activar Swarm',
+            desc: 'Habilita la herramienta swarm (orquestador + seguidores y Battle Mode con juez).',
+            control: makeToggle({
+              value: prefs.swarmEnabled === true,
+              onChange: (value) => setPref('swarmEnabled', value),
+            }),
+          }),
+        ],
+      }),
     ];
+  }
+
+  // --- Teamwork (Ajustes › Complementos › Teamwork) -------------------------
+
+  /** Relee las plantillas efectivas del proceso principal. */
+  async function cargarTeamwork() {
+    try {
+      const lista = await window.api.teamworkTemplates();
+      teamworkPlantillas = Array.isArray(lista) ? lista : [];
+    } catch {
+      teamworkPlantillas = [];
+    }
+    if (active === 'teamwork' && !els.modal.hasAttribute('hidden')) render();
+  }
+
+  function abrirTeamwork() {
+    selectSection('teamwork');
+    void cargarTeamwork();
+  }
+
+  const ROLES_MODELO = [
+    { clave: 'principal', etiqueta: 'Principal', desc: 'Rol por defecto de los equipos.' },
+    { clave: 'rapido', etiqueta: 'Rápido', desc: 'Tareas cortas y de bajo coste.' },
+    { clave: 'razonamiento', etiqueta: 'Razonamiento', desc: 'Decisiones que requieren más análisis.' },
+  ];
+
+  function modelosParaRol() {
+    const state = bridge?.getState?.() ?? {};
+    const vistos = new Map();
+    for (const prov of state.providers ?? []) {
+      for (const model of prov.models ?? []) {
+        if (!vistos.has(model.id)) {
+          vistos.set(model.id, { value: model.id, label: model.name || model.id, description: prov.label });
+        }
+      }
+    }
+    return [...vistos.values()];
+  }
+
+  function renderRolesModelo() {
+    const actuales = prefs.modelRoles && typeof prefs.modelRoles === 'object' ? prefs.modelRoles : {};
+    const modelos = modelosParaRol();
+    const filas = ROLES_MODELO.map((rol) => {
+      const valor = typeof actuales[rol.clave] === 'string' ? actuales[rol.clave] : '';
+      const opciones = [{ value: '', label: 'Modelo actual' }, ...modelos];
+      if (valor && !opciones.some((o) => o.value === valor)) opciones.push({ value: valor, label: valor });
+      return makeRow({
+        label: rol.etiqueta,
+        desc: rol.desc,
+        control: makeSelect({
+          wide: true,
+          options: opciones,
+          value: valor,
+          onChange: (modelo) => {
+            const siguiente = { ...(prefs.modelRoles ?? {}) };
+            if (modelo) siguiente[rol.clave] = modelo;
+            else delete siguiente[rol.clave];
+            setPref('modelRoles', siguiente);
+          },
+        }),
+      });
+    });
+    return makeSection({
+      title: 'Modelos por rol',
+      desc: 'Modelo que usa cada rol en los equipos. Vacío usa el modelo actual.',
+      rows: filas,
+    });
+  }
+
+  function actualizarPlantilla(id, cambio, repintar = false) {
+    const actual = teamworkPlantillas.find((p) => p.id === id);
+    if (!actual) return;
+    const actualizada = { ...actual, ...cambio };
+    const origen = actual.origen === 'personalizada' ? 'personalizada' : 'modificada';
+    const indice = teamworkPlantillas.findIndex((p) => p.id === id);
+    teamworkPlantillas[indice] = { ...actualizada, origen };
+
+    const next = { ...(prefs.teamworkTemplates ?? {}) };
+    next[id] = {
+      id,
+      nombre: String(actualizada.nombre ?? '').trim(),
+      descripcion: String(actualizada.descripcion ?? '').trim(),
+      miembros: (actualizada.miembros ?? []).map((m) => ({
+        rol: m.rol,
+        titulo: String(m.titulo ?? '').trim() || m.rol,
+        prompt: String(m.prompt ?? ''),
+      })),
+    };
+    void setPref('teamworkTemplates', next);
+    // Al pasar de integrada a modificada (o al cambiar el nombre) hay que
+    // repintar para que aparezcan «Modificada» y «Restablecer».
+    if (repintar || actual.origen !== origen) render();
+  }
+
+  function editarMiembroPlantilla(id, indiceMiembro, cambio) {
+    const actual = teamworkPlantillas.find((p) => p.id === id);
+    if (!actual) return;
+    actualizarPlantilla(id, {
+      miembros: actual.miembros.map((m, i) => (i === indiceMiembro ? { ...m, ...cambio } : m)),
+    });
+  }
+
+  function borrarPlantilla(id) {
+    const next = { ...(prefs.teamworkTemplates ?? {}) };
+    delete next[id];
+    teamworkPlantillas = teamworkPlantillas.filter((p) => p.id !== id);
+    void setPref('teamworkTemplates', next).then(() => cargarTeamwork());
+  }
+
+  function nuevaPlantilla() {
+    const usados = new Set(teamworkPlantillas.map((p) => p.id));
+    let n = 1;
+    while (usados.has(`equipo-${n}`)) n += 1;
+    const plantilla = {
+      id: `equipo-${n}`,
+      nombre: `Equipo ${n}`,
+      descripcion: '',
+      origen: 'personalizada',
+      miembros: [
+        {
+          rol: 'planificador',
+          titulo: 'Planificador',
+          prompt: 'Divide la tarea en pasos concretos y asigna qué parte hace cada miembro.',
+        },
+        {
+          rol: 'ejecutor',
+          titulo: 'Ejecutor',
+          prompt: 'Aplica el cambio mínimo completo siguiendo las convenciones del proyecto.',
+        },
+      ],
+    };
+    teamworkPlantillas = [...teamworkPlantillas, plantilla];
+    plantillaAbierta = plantilla.id;
+    actualizarPlantilla(plantilla.id, {});
+    render();
+  }
+
+  function editorDePlantilla(p) {
+    const filas = [
+      makeRow({
+        label: 'Nombre',
+        desc: null,
+        control: makeInput({
+          value: p.nombre,
+          onCommit: (value) => actualizarPlantilla(p.id, { nombre: value }, true),
+        }),
+      }),
+      makeRow({
+        label: 'Descripción',
+        desc: null,
+        control: makeInput({
+          value: p.descripcion,
+          onCommit: (value) => actualizarPlantilla(p.id, { descripcion: value }),
+        }),
+      }),
+    ];
+
+    p.miembros.forEach((miembro, i) => {
+      const campos = el('div', 'teamwork-member');
+      campos.append(
+        makeInput({
+          value: miembro.titulo,
+          placeholder: 'Título',
+          onCommit: (value) =>
+            editarMiembroPlantilla(p.id, i, { titulo: value || miembro.rol }),
+        }),
+        makeTextarea({
+          value: miembro.prompt,
+          rows: 3,
+          placeholder: 'Instrucción del rol',
+          onCommit: (value) => editarMiembroPlantilla(p.id, i, { prompt: value }),
+        }),
+      );
+      filas.push(
+        makeRow({
+          className: 'row--stacked',
+          label: `Miembro ${i + 1} · ${miembro.rol}`,
+          desc: 'Título e instrucción. La tarea del usuario se añade al final.',
+          control: campos,
+        }),
+      );
+    });
+
+    const acciones = el('div', 'row__inline');
+    if (p.origen === 'modificada') {
+      acciones.append(
+        makeButton({
+          label: 'Restablecer',
+          onClick: () => {
+            plantillaAbierta = null;
+            borrarPlantilla(p.id);
+            render();
+          },
+        }),
+      );
+    } else if (p.origen === 'personalizada') {
+      acciones.append(
+        makeButton({
+          label: 'Eliminar',
+          onClick: () => {
+            plantillaAbierta = null;
+            borrarPlantilla(p.id);
+            render();
+          },
+        }),
+      );
+    }
+    if (acciones.childElementCount > 0) {
+      filas.push(makeRow({ label: 'Plantilla', desc: null, control: acciones }));
+    }
+
+    return makeSection({ title: `Editar: ${p.nombre || p.id}`, rows: filas });
+  }
+
+  function renderTeamwork() {
+    const secciones = [renderRolesModelo()];
+    const plantillas = Array.isArray(teamworkPlantillas) ? teamworkPlantillas : [];
+
+    const filas = plantillas.map((p) => {
+      const origen =
+        p.origen === 'modificada' ? 'Modificada' : p.origen === 'personalizada' ? 'Personalizada' : 'Integrada';
+      const abierta = plantillaAbierta === p.id;
+      return makeRow({
+        label: p.nombre || p.id,
+        desc: `${origen} · ${p.miembros.map((m) => m.rol).join(', ')}`,
+        control: makeButton({
+          label: abierta ? 'Cerrar' : 'Editar',
+          onClick: () => {
+            plantillaAbierta = abierta ? null : p.id;
+            render();
+          },
+        }),
+      });
+    });
+
+    secciones.push(
+      makeSection({
+        title: 'Plantillas de equipo',
+        desc: 'Edita los roles y el encargo de cada miembro. Las integradas se pueden restablecer.',
+        rows:
+          filas.length > 0
+            ? filas
+            : [makeRow({ label: 'Sin plantillas', desc: 'No se pudieron cargar las plantillas.', control: null })],
+      }),
+    );
+
+    if (plantillaAbierta) {
+      const abierta = plantillas.find((p) => p.id === plantillaAbierta);
+      if (abierta) secciones.push(editorDePlantilla(abierta));
+    }
+
+    secciones.push(
+      makeSection({
+        title: 'Nueva plantilla',
+        rows: [
+          makeRow({
+            label: 'Crear plantilla',
+            desc: 'Añade un equipo propio con dos roles editables.',
+            control: makeButton({ label: 'Nueva', onClick: () => nuevaPlantilla() }),
+          }),
+        ],
+      }),
+    );
+
+    return secciones;
   }
 
   function renderApplication() {
@@ -1341,6 +1658,57 @@
           const ssh = { ...(DEFAULTS.ssh ?? {}), ...(prefs.ssh ?? {}) };
           const actualizar = (clave, valor) =>
             setPref('ssh', { ...(DEFAULTS.ssh ?? {}), ...(prefs.ssh ?? {}), [clave]: valor });
+          const hosts = Array.isArray(prefs.sshHosts) ? prefs.sshHosts : [];
+          const guardarHost = () => {
+            // `prefs.ssh` ya refleja lo escrito en los campos (setPref lo actualiza
+            // al instante), aunque la sección no se haya vuelto a pintar.
+            const actual = { ...(DEFAULTS.ssh ?? {}), ...(prefs.ssh ?? {}) };
+            if (!actual.host || !actual.user) {
+              bridge?.addNotice?.('SSH: define host y usuario antes de guardar.', 'error');
+              return;
+            }
+            const id = `${actual.user}@${actual.host}:${Number(actual.port) || 22}${actual.remotePath || '/'}`;
+            const entrada = {
+              id,
+              nombre: id,
+              host: actual.host,
+              port: Number(actual.port) || 22,
+              user: actual.user,
+              remotePath: actual.remotePath || '/',
+              keyPath: actual.keyPath || '',
+            };
+            void setPref('sshHosts', [...hosts.filter((h) => h.id !== id), entrada]).then(() => render());
+          };
+          const filasHosts = hosts.map((h) => {
+            const control = el('div', 'row__inline');
+            control.append(
+              makeButton({
+                label: 'Usar',
+                onClick: () => {
+                  void setPref('ssh', {
+                    ...(DEFAULTS.ssh ?? {}),
+                    host: h.host,
+                    port: h.port,
+                    user: h.user,
+                    remotePath: h.remotePath,
+                    keyPath: h.keyPath || '',
+                    hostFingerprint: '',
+                  }).then(() => render());
+                },
+              }),
+              makeButton({
+                label: 'Quitar',
+                onClick: () => {
+                  void setPref('sshHosts', hosts.filter((x) => x.id !== h.id)).then(() => render());
+                },
+              }),
+            );
+            return makeRow({
+              label: h.nombre || h.id,
+              desc: `${h.user}@${h.host}:${h.port}${h.remotePath}`,
+              control,
+            });
+          });
           return [
             makeRow({ label: 'Host', desc: 'Nombre o IP del servidor.', control: makeInput({ value: ssh.host, placeholder: '127.0.0.1', onCommit: (value) => actualizar('host', value.trim()) }) }),
             makeRow({ label: 'Port', desc: 'Puerto SSH.', control: makeInput({ value: String(ssh.port), placeholder: '22', onCommit: (value) => actualizar('port', Number(value) || 22) }) }),
@@ -1348,6 +1716,12 @@
             makeRow({ label: 'Remote path', desc: 'Carpeta remota que se abre al conectar.', control: makeInput({ value: ssh.remotePath, placeholder: '/root', onCommit: (value) => actualizar('remotePath', value.trim() || '/') }) }),
             makeRow({ label: 'Private key', desc: 'Ruta local a la clave privada; vacío usa ssh-agent.', control: makeInput({ value: ssh.keyPath, placeholder: 'C:/Users/tu/.ssh/id_ed25519', onCommit: (value) => actualizar('keyPath', value.trim()) }) }),
             makeRow({ label: 'Host fingerprint', desc: 'SHA-256 opcional para SFTP/terminal; SSHFS usa known_hosts.', control: makeInput({ value: ssh.hostFingerprint ?? '', placeholder: 'SHA256:…', onCommit: (value) => actualizar('hostFingerprint', value.trim()) }) }),
+            makeRow({
+              label: 'Hosts guardados',
+              desc: 'Guarda la configuración actual para reutilizarla con «Usar».',
+              control: makeButton({ label: 'Guardar host', onClick: guardarHost }),
+            }),
+            ...filasHosts,
             makeRow({
               label: 'Probar conexión',
               desc: 'Abre una sesión SFTP y lista la carpeta remota.',
@@ -1914,7 +2288,7 @@
   }
 
   function renderTools() {
-    const tools = bridge.getTools ? bridge.getTools() : [];
+    const tools = Array.isArray(uiTools) ? uiTools : bridge.getTools ? bridge.getTools() : [];
 
     const rows = tools.map((tool) => {
       const current = tool.permission ?? 'inherit';
@@ -2342,6 +2716,33 @@
   /** Distros WSL instaladas; se cargan una vez y repintan la sección. */
   let distrosWsl = null;
 
+  /** Estado del último «Conectar» de WSL (probando / conectada / error). */
+  let wslConexion = null;
+
+  /** Prueba la distro y, si responde, la deja seleccionada y activada. */
+  async function conectarWsl(distro) {
+    if (!distro) return;
+    wslConexion = { probando: true, distro };
+    render();
+    let resultado;
+    try {
+      resultado = await window.api.wslTest(distro);
+    } catch (error) {
+      resultado = { ok: false, error: String(error?.message ?? error) };
+    }
+    wslConexion = {
+      probando: false,
+      ok: resultado?.ok === true,
+      distro,
+      error: resultado?.error ?? '',
+    };
+    if (resultado?.ok === true) {
+      setPref('wslDistro', distro);
+      setPref('wslEnabled', true);
+    }
+    if (active === 'environments') render();
+  }
+
   function cargarDistrosWsl() {
     if (distrosWsl) return;
     Promise.resolve(window.api.wslList?.())
@@ -2361,6 +2762,20 @@
     cargarDistrosWsl();
     const distros = distrosWsl ?? [];
     const wslDisponible = distros.length > 0;
+    const distroWsl = wslDisponible
+      ? distros.includes(prefs.wslDistro)
+        ? prefs.wslDistro
+        : distros[0]
+      : '';
+    const estadoWsl = wslConexion
+      ? wslConexion.probando
+        ? `Probando ${wslConexion.distro}…`
+        : wslConexion.ok
+          ? `Conectado a ${wslConexion.distro}.`
+          : `No se pudo conectar: ${wslConexion.error}`
+      : wslDisponible
+        ? 'Comprueba que la distro responde antes de ejecutar comandos en WSL.'
+        : 'Sin distros WSL disponibles.';
     const area = makeTextarea({
       value: prefs.envVars ?? '',
       placeholder: 'NODE_ENV=development\nAPI_BASE=https://api.ejemplo.test',
@@ -2398,10 +2813,16 @@
             desc: 'Distro de WSL donde se ejecutan los comandos.',
             control: makeSelect({
               options: wslDisponible ? distros : ['(none)'],
-              value: wslDisponible
-                ? (distros.includes(prefs.wslDistro) ? prefs.wslDistro : distros[0])
-                : '(none)',
+              value: wslDisponible ? distroWsl : '(none)',
               onChange: (value) => setPref('wslDistro', value),
+            }),
+          }),
+          makeRow({
+            label: 'Connection',
+            desc: estadoWsl,
+            control: makeButton({
+              label: 'Conectar',
+              onClick: () => void conectarWsl(distroWsl),
             }),
           }),
         ],
@@ -2440,6 +2861,7 @@
     tools: renderTools,
     network: renderNetwork,
     plugins: renderPlugins,
+    teamwork: renderTeamwork,
   };
 
   // -------------------------------------------------------------------------
@@ -2524,6 +2946,7 @@
 
   function selectSection(section) {
     active = section;
+    if (section === 'tools') void cargarTools();
     render();
     els.body.scrollTop = 0;
   }
@@ -2598,6 +3021,8 @@
     // El resto de la app queda inerte mientras el diálogo está abierto.
     document.querySelector('.app')?.setAttribute('inert', '');
     void cargarProyectos();
+    void cargarTeamwork();
+    void cargarTools();
     window.api
       .updatesState?.()
       .then((estado) => {

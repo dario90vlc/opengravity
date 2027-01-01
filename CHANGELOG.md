@@ -25,9 +25,16 @@ All notable changes to Opengravity are documented here.
 - Side panel new-tab: search reads “Search or enter a URL” and the cards are
   Open File / Terminal / Browser / Plugins; **More actions** opens Plugins, and
   the sidebar entry is Plugins (Complementos in Spanish) as in 2.43.1.
-- **Automatic** permission preset now decides by risk: routine commands and
-  in-workspace writes run without asking, destructive commands, paths outside
-  the workspace and MCP tools ask for review (Turbo unchanged).
+ - **Automatic** permission preset now decides by risk: routine commands and
+   in-workspace writes run without asking, destructive commands, paths outside
+   the workspace and MCP tools ask for review (Turbo unchanged).
+- Permission gate accepts the 2.43 preset names (`VETTED`/`AUTO`/`NONE`, with
+  the UI names as aliases) and **workspace-scoped tool permissions**
+  (`prefs.workspacePermissions[workspace][tool]`, precedence workspace > global
+  per-tool > preset; a global deny cannot be lifted from a workspace). Unknown
+  preset values fail closed (`VETTED`) instead of degrading to Turbo;
+  `swarm` create/battle and `edit_notebook(execute)` are gated as commands,
+  and notebook runs record an undo snapshot before writing outputs.
 - Settings → **Environments**: user environment variables (KEY=value per line,
   secret-looking keys dropped) passed to `run_command`, plus a shortcut to the
   network access rules. Projects “+” opens New Project / SSH Host…
@@ -57,6 +64,24 @@ All notable changes to Opengravity are documented here.
   `sessions:fork`) creates a new session with the history up to that point.
 - Teamwork templates (`revision-paralela`, `implementar-y-verificar`,
   `investigar`) and per-role model resolution via the `teamwork` agent tool.
+- **Settings → Plugins → Teamwork**: edit team templates (name, description
+  and each role's instructions), create custom teams, reset built-in ones and
+  pick the model for each role (`principal` / `rapido` / `razonamiento`).
+  Template ids, roles and lengths are sanitized before use.
+- **Notebook execution**: `edit_notebook` gains `execute` (one cell or all code
+  cells) running in a single shared process per notebook (Python, JavaScript or
+  Bash), in the notebook's folder, waiting for completion. Outputs and
+  `execution_count` are written back; the permission prompt shows the code
+  cells, and the run passes through the security monitor and `run_command`
+  hooks.
+- **Swarm and Battle Mode** (`swarm` agent tool, behind Settings → Plugins →
+  Swarm with a cost warning): orchestrator + followers, and Battle Mode that
+  creates one worktree per candidate (2–4) plus a judge, with partial-failure
+  cleanup.
+- Settings → Environments → WSL **Conectar** button: probes the distro
+  (`wsl.exe -d <distro> -- echo ok`), enables WSL on success and shows the real
+  error on failure. Settings → Application → SSH Remote: saved hosts
+  (Save host / Use / Remove).
 
 ### Changed
 

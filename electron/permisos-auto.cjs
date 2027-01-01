@@ -30,6 +30,130 @@ const COMANDOS_PELIGROSOS = [
   /\b(remove-itemproperty|clear-item|rename-item)\b/i,
 ];
 
+/*
+ * Presets y ámbitos de la puerta de permisos (Antigravity 2.43.1).
+ *
+ * La UI guarda los presets con sus nombres históricos («Request Review»,
+ * «Auto (Preview)», «Turbo»); el motor 2.43 los nombra VETTED, AUTO y NONE.
+ * `normalizarPreset` acepta ambas formas para que la puerta no dependa de cuál
+ * llegue. El ámbito WORKSPACE permite reglas por herramienta válidas solo en
+ * el workspace abierto, sin tocar el permiso global de Ajustes.
+ */
+const PERMISSION_SCOPES = ['ONCE', 'CONVERSATION', 'WORKSPACE', 'PROJECT', 'GLOBAL'];
+
+function normalizarPreset(preset) {
+  let valor = String(preset ?? '').trim();
+  const prefijo = 'AGENT_PERMISSION_PRESET_';
+  if (valor.toUpperCase().startsWith(prefijo)) valor = valor.slice(prefijo.length);
+  const minusculas = valor.toLowerCase();
+  if (minusculas === 'vetted' || minusculas === 'request review' || minusculas === 'default') {
+    return 'VETTED';
+  }
+  if (minusculas === 'auto' || minusculas.startsWith('auto ')) return 'AUTO';
+  if (minusculas === 'none' || minusculas === 'turbo') return 'NONE';
+  // Un valor desconocido (ajuste heredado, errata, «Automatic»…) no puede
+  // degradar a Turbo: cierra en fallo y pide revisión como VETTED.
+  return 'VETTED';
+}
+
+function normalizarScope(scope) {
+  let valor = String(scope ?? '').trim().toUpperCase();
+  const prefijo = 'PERMISSION_SCOPE_';
+  if (valor.startsWith(prefijo)) valor = valor.slice(prefijo.length);
+  return PERMISSION_SCOPES.includes(valor) ? valor : 'ONCE';
+}
+
+/** Clave canónica de workspace: ruta absoluta, sin separador final, minúsculas en Windows. */
+function normalizarWorkspace(cwd) {
+  if (!cwd) return '';
+  const absoluta = path.resolve(String(cwd));
+  const sinFinal = absoluta.replace(/[\\/]+$/, '') || absoluta;
+  return process.platform === 'win32' ? sinFinal.toLowerCase() : sinFinal;
+}
+
+const DECISIONES_PERMISO = ['allow', 'ask', 'deny'];
+
+/** Permiso explícito de un ámbito WORKSPACE para esta herramienta. */
+function permisoPorWorkspace(prefs, toolName, cwd) {
+  const tabla = prefs && typeof prefs === 'object' ? prefs.workspacePermissions : null;
+  if (!tabla || typeof tabla !== 'object' || !cwd) return 'inherit';
+  const objetivo = normalizarWorkspace(cwd);
+  let entrada = null;
+  for (const [clave, valor] of Object.entries(tabla)) {
+    if (normalizarWorkspace(clave) === objetivo) {
+      entrada = valor;
+      break;
+    }
+  }
+  const decision = entrada && typeof entrada === 'object' ? entrada[toolName] : undefined;
+  return DECISIONES_PERMISO.includes(decision) ? decision : 'inherit';
+}
+
+/**
+ * Precedencia de permisos explícitos: workspace > global por herramienta.
+ * Un `deny` global no se puede levantar desde un workspace; el resto del
+ * permiso de workspace sí gana sobre el global.
+ */
+function permisoExplicito(prefs, toolName, cwd) {
+  const global = DECISIONES_PERMISO.includes(prefs?.toolPermissions?.[toolName])
+    ? prefs.toolPermissions[toolName]
+    : 'inherit';
+  const workspace = permisoPorWorkspace(prefs, toolName, cwd);
+  if (global === 'deny' || workspace === 'deny') return 'deny';
+  if (workspace === 'allow' || workspace === 'ask') return workspace;
+  return global;
+}
+
+function esMutacionDe(toolName, args) {
+  if (toolName === 'edit_notebook') {
+    return ['add', 'update', 'delete', 'create'].includes(String(args?.action ?? '').toLowerCase());
+  }
+  return toolName === 'write_file' || toolName === 'edit_file' || toolName === 'multi_replace';
+}
+
+function esComandoDe(toolName, args) {
+  return (
+    toolName === 'run_command' ||
+    toolName === 'run_workflow' ||
+    toolName === 'run_extension_code' ||
+    toolName === 'run_tests' ||
+    toolName === 'generate_image' ||
+    // Ejecutar celdas de un cuaderno corre código: se trata como comando.
+    (toolName === 'edit_notebook' &&
+      String(args?.action ?? '').toLowerCase() === 'execute') ||
+    // Swarm/Battle crea worktrees y lanza subagentes: como un comando.
+    (toolName === 'swarm' && String(args?.action ?? 'list').toLowerCase() !== 'list')
+  );
+}
+
+function esProgramacionDe(toolName) {
+  return toolName === 'notify_user' || toolName === 'schedule';
+}
+
+/**
+ * Decide la puerta de permisos completa: permiso explícito (workspace/global) y,
+ * si queda en `inherit`, el preset normalizado.
+ * Devuelve `{ explicit, preset, writes, needsAsk }`.
+ */
+function evaluarPuerta({ preset, prefs, tool, args, cwd }) {
+  const nombre = typeof tool === 'string' ? tool : tool?.name;
+  const mcp = typeof tool === 'object' && tool?.mcp === true;
+  const explicit = permisoExplicito(prefs, nombre, cwd);
+  const norm = normalizarPreset(preset);
+  const writes = esMutacionDe(nombre, args);
+  const comando = esComandoDe(nombre, args);
+  const programacion = esProgramacionDe(nombre);
+  const presetAsks =
+    norm === 'VETTED' && (writes || comando || programacion || mcp);
+  const autoAsks =
+    norm === 'AUTO' &&
+    !decideAuto({ tool: { name: nombre, mcp }, args, cwd }).allow;
+  const needsAsk =
+    explicit === 'ask' ||
+    (explicit === 'inherit' && (presetAsks || autoAsks));
+  return { explicit, preset: norm, writes, needsAsk };
+}
+
 /** ¿La ruta cae dentro del workspace? (true si está dentro o no se puede saber). */
 function dentroDelWorkspace(ruta, cwd) {
   if (!ruta || !cwd) return true;
@@ -61,6 +185,16 @@ function decideAuto({ tool, args, cwd }) {
   const nombre = typeof tool === 'string' ? tool : tool?.name;
   const mcp = typeof tool === 'object' && tool?.mcp === true;
   if (mcp) return { allow: false, reason: 'herramienta MCP opaca' };
+
+  // Swarm/Battle lanza varios subagentes y worktrees: el preset automático pregunta.
+  if (nombre === 'swarm' && String(args?.action ?? 'list').toLowerCase() !== 'list') {
+    return { allow: false, reason: 'orquestación multi-agente (Swarm/Battle)' };
+  }
+
+  // Ejecutar celdas corre código que el preset no puede leer aquí: mejor preguntar.
+  if (nombre === 'edit_notebook' && String(args?.action ?? '').toLowerCase() === 'execute') {
+    return { allow: false, reason: 'ejecución de código de un cuaderno' };
+  }
 
   // Escrituras: dentro del workspace sí (con snapshot); fuera, no.
   if (nombre === 'write_file' || nombre === 'edit_file' || nombre === 'multi_replace' || nombre === 'edit_notebook') {
@@ -103,4 +237,18 @@ function decideAuto({ tool, args, cwd }) {
   return { allow: true, reason: 'herramienta no destructiva' };
 }
 
-module.exports = { decideAuto, dentroDelWorkspace, COMANDOS_PELIGROSOS };
+module.exports = {
+  decideAuto,
+  dentroDelWorkspace,
+  COMANDOS_PELIGROSOS,
+  PERMISSION_SCOPES,
+  normalizarPreset,
+  normalizarScope,
+  normalizarWorkspace,
+  permisoPorWorkspace,
+  permisoExplicito,
+  esMutacionDe,
+  esComandoDe,
+  esProgramacionDe,
+  evaluarPuerta,
+};

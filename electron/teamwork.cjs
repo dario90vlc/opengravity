@@ -66,8 +66,55 @@ const PLANTILLAS = {
   },
 };
 
-function listarPlantillas() {
-  return Object.values(PLANTILLAS).map((p) => ({
+const ID_PLANTILLA = /^[a-z0-9][a-z0-9_-]{0,40}$/;
+const ROL_VALIDO = /^[a-z0-9]+$/;
+const MAX_MIEMBROS = 8;
+
+function recortar(valor, max) {
+  return String(valor ?? '').trim().slice(0, max);
+}
+
+/**
+ * Sanea una plantilla que llega de las preferencias (Ajustes › Teamwork).
+ * Devuelve `{ id, nombre, descripcion, miembros }` o null si no sirve.
+ */
+function normalizarPlantilla(id, entrada) {
+  const clave = typeof id === 'string' ? id.trim() : '';
+  if (!ID_PLANTILLA.test(clave) || !entrada || typeof entrada !== 'object') return null;
+
+  const miembros = [];
+  const vistos = new Set();
+  for (const m of Array.isArray(entrada.miembros) ? entrada.miembros : []) {
+    if (miembros.length >= MAX_MIEMBROS) break;
+    const rol = recortar(m?.rol, 30).toLowerCase();
+    const prompt = recortar(m?.prompt, 4000);
+    if (!ROL_VALIDO.test(rol) || vistos.has(rol) || prompt.length === 0) continue;
+    vistos.add(rol);
+    miembros.push({ rol, titulo: recortar(m?.titulo, 80) || rol, prompt });
+  }
+  if (miembros.length === 0) return null;
+
+  return {
+    id: clave,
+    nombre: recortar(entrada.nombre, 80) || clave,
+    descripcion: recortar(entrada.descripcion, 240),
+    miembros,
+  };
+}
+
+/** Catálogo efectivo: plantillas de fábrica más las personalizadas saneadas. */
+function catalogoEfectivo(personalizadas = {}) {
+  const catalogo = { ...PLANTILLAS };
+  if (!personalizadas || typeof personalizadas !== 'object') return catalogo;
+  for (const [id, entrada] of Object.entries(personalizadas)) {
+    const limpia = normalizarPlantilla(id, entrada);
+    if (limpia) catalogo[id] = limpia;
+  }
+  return catalogo;
+}
+
+function listarPlantillas(personalizadas = {}) {
+  return Object.values(catalogoEfectivo(personalizadas)).map((p) => ({
     id: p.id,
     nombre: p.nombre,
     descripcion: p.descripcion,
@@ -75,13 +122,29 @@ function listarPlantillas() {
   }));
 }
 
+/** Definiciones completas para el editor de Ajustes, con su origen. */
+function listarPlantillasCompletas(personalizadas = {}) {
+  const entradas = personalizadas && typeof personalizadas === 'object' ? personalizadas : {};
+  return Object.values(catalogoEfectivo(personalizadas)).map((p) => {
+    const integrada = Object.prototype.hasOwnProperty.call(PLANTILLAS, p.id);
+    const modificada = integrada && normalizarPlantilla(p.id, entradas[p.id]) !== null;
+    return {
+      id: p.id,
+      nombre: p.nombre,
+      descripcion: p.descripcion,
+      miembros: p.miembros.map((m) => ({ ...m })),
+      origen: !integrada ? 'personalizada' : modificada ? 'modificada' : 'integrada',
+    };
+  });
+}
+
 function crearEquipo(plantillaId, tarea, personalizadas = {}) {
   const encargo = typeof tarea === 'string' ? tarea.trim() : '';
   if (!encargo) return null;
 
-  const catalogo = { ...PLANTILLAS, ...(personalizadas && typeof personalizadas === 'object' ? personalizadas : {}) };
+  const catalogo = catalogoEfectivo(personalizadas);
   const plantilla = Object.prototype.hasOwnProperty.call(catalogo, plantillaId) ? catalogo[plantillaId] : null;
-  if (!plantilla || !Array.isArray(plantilla.miembros)) return null;
+  if (!plantilla || !Array.isArray(plantilla.miembros) || plantilla.miembros.length === 0) return null;
 
   return {
     plantillaId,
@@ -118,4 +181,12 @@ function modeloParaRol(prefs, rol) {
   return roles.principal;
 }
 
-module.exports = { PLANTILLAS, listarPlantillas, crearEquipo, rolesDeModelo, modeloParaRol };
+module.exports = {
+  PLANTILLAS,
+  listarPlantillas,
+  listarPlantillasCompletas,
+  normalizarPlantilla,
+  crearEquipo,
+  rolesDeModelo,
+  modeloParaRol,
+};

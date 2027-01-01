@@ -5950,6 +5950,17 @@ button {
   border-color: color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
+/* Teamwork: título e instrucción apilados dentro de la fila de un miembro. */
+.teamwork-member {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.teamwork-member .text-area {
+  width: 100%;
+}
+
 .color-input {
   width: 44px;
   height: 26px;
