@@ -31,6 +31,8 @@ window.I18N_STRINGS = [
   { en: 'Last updated', es: 'Última actualización' },
   { en: 'Oldest first', es: 'Más antiguas primero' },
   { en: 'Copy name', es: 'Copiar nombre' },
+  { en: 'Fork conversation', es: 'Bifurcar conversación' },
+  { en: 'Conversación bifurcada: ', es: 'Conversación bifurcada: ' },
   { en: 'Copy conversation ID', es: 'Copiar ID de la conversación' },
   { en: 'Copied to clipboard.', es: 'Copiado al portapapeles.' },
   { en: 'Navigation', es: 'Navegación' },

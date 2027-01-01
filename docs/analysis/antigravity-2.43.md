@@ -661,7 +661,36 @@ Pendiente de la Fase 1:
   mismo `sandbox="allow-scripts"`. Pruebas en `test/herramientas-fase2.test.mjs`
   (+1).
 
-Pendiente de Fase 2: MCP Apps (vistas/forms MCP en el chat; requiere el
-protocolo de UI de MCP y su sandbox, no está). `webview_browser` equivale aquí
-a las herramientas `browser_*` existentes sobre el navegador integrado
-(`<webview>`), no se añade una segunda capa.
+- **MCP Apps** (`electron/mcp-apps.cjs` + cableado en el registro de tools
+  MCP): `extraerAppMcp(resultado)` busca HTML `text/html` en `content`/`resources`
+  (máx. 50 KB) o un `resourceUri` http(s) público en `_meta` y lo emite como
+  `chat:event` `ui_artifact`, que el renderer pinta en la tarjeta sandbox ya
+  existente. Rechaza `ui://`/esquemas raros y red local; título desde
+  `_meta.title`/`title`/`<title>`. Pruebas: `test/mcp-apps.test.mjs` (14).
+  `webview_browser` equivale aquí a las herramientas `browser_*` existentes
+  sobre el navegador integrado (`<webview>`), no se añade una segunda capa.
+
+---
+
+## 9. Fase 3 — primer bloque (2027-01-01)
+
+- **Fork de conversación** (`electron/fork-conversation.cjs` + IPC `sessions:fork`
+  + preload `forkSession` + entrada «Bifurcar conversación» en el kebab):
+  `crearSesionBifurcada` clona el historial hasta el índice indicado (por
+  defecto, todo), título `«… (fork)»`, `parentSessionId`; el handler crea una
+  sesión nueva en el almacén, la rellena y la renombra. Pruebas:
+  `test/fork-conversation.test.mjs` (12).
+- **Teamwork y roles de modelo** (`electron/teamwork.cjs`): 3 plantillas
+  (`revision-paralela`, `implementar-y-verificar`, `investigar`) con roles y
+  prompts que llevan la tarea incrustada; `rolesDeModelo(prefs)` resuelve
+  `modelRoles.principal/rapido/razonamiento` con fallback a `prefs.model`.
+  Herramienta `teamwork` (`list` / `create`) registrada en el bucle principal,
+  que muestra plantillas y modelo por rol. Pruebas: `test/teamwork.test.mjs`
+  (11).
+
+Pendiente de Fase 3: scopes `WORKSPACE` y presets `VETTED`/`NONE` en la puerta
+de permisos, plantillas de Teamwork editables desde Ajustes, SSH/WSL completos
+(SSH ya tiene sección/acciones; WSL bloqueado por virtualización en esta
+máquina), notebooks de ejecución, Swarm/Battle Mode. Fase 4 (Electron 44): no
+abordada; exige actualizar la dependencia y reempaquetar, con riesgo de romper
+la LAN de pruebas sin poder medir el instalador aquí.

@@ -4665,6 +4665,37 @@ async function cerrarTareasAgenteDelTurno() {
 /** Aplica la retención ahora y devuelve cuántas se borraron. */
 ipcMain.handle('sessions:apply-retention', async () => applyRetention());
 
+/** Bifurca una conversación hasta un mensaje (fork, 2.43.1). */
+ipcMain.handle('sessions:fork', async (_event, payload) => {
+  if (state.busy) return { ok: false, error: 'el agente está trabajando' };
+  try {
+    const { crearSesionBifurcada } = require('./fork-conversation.cjs');
+    const sessions = await getStore();
+    const loaded = await sessions.load(String(payload?.id ?? ''));
+    const fork = crearSesionBifurcada({
+      id: loaded.meta.id,
+      titulo: loaded.meta.title,
+      mensajes: loaded.messages,
+      indice: payload?.indice,
+      provider: loaded.meta.provider,
+      model: loaded.meta.model,
+      cwd: loaded.meta.cwd,
+      project: loaded.meta.project,
+    });
+    const created = await sessions.create({
+      provider: fork.provider,
+      model: fork.model,
+      cwd: fork.cwd,
+      project: fork.project,
+    });
+    await sessions.append(created.id, fork.messages);
+    await sessions.rename(created.id, fork.title);
+    return { ok: true, id: created.id, title: fork.title };
+  } catch (error) {
+    return { ok: false, error: mensajeSeguro(error) };
+  }
+});
+
 ipcMain.handle('sessions:list', async () => {
   const sessions = await getStore();
   return sessions.list();
@@ -7088,7 +7119,47 @@ const manejarChatSend = async (event, payload) => {
       hookOptions,
     );
 
-  const guardedTools = [planTool, askQuestionTool, askUserTool, enterPlanTool, invokeSubagentTool, defineSubagentTool, manageSubagentTool, makeSendMessageTool(), scheduleTool, notifyUserTool, runTestsTool, browserSubagent, ...baseTools].map(envolverTool);
+  // Teamwork (2.43.1): plantillas de equipo y roles de modelo disponibles.
+  const teamworkTool = {
+    name: 'teamwork',
+    description:
+      'Equipos multi-agente (Teamwork): action=list muestra las plantillas (revision-paralela, ' +
+      'implementar-y-verificar, investigar) y action=create devuelve los prompts listos para ' +
+      'lanzar cada rol con invoke_subagent. También indica el modelo configurado por rol.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'create'], description: 'Acción.' },
+        template: { type: 'string', description: 'Id de plantilla para create.' },
+        task: { type: 'string', description: 'Encargo común para todos los miembros (create).' },
+      },
+      required: ['action'],
+    },
+    async execute(args) {
+      const tw = require('./teamwork.cjs');
+      const roles = tw.rolesDeModelo({ ...prefs, model: state.model });
+      if (String(args?.action ?? 'list') === 'list') {
+        const lineas = tw.listarPlantillas().map(
+          (p) => `- ${p.id}: ${p.nombre} — ${p.descripcion} (roles: ${p.roles.join(', ')})`,
+        );
+        return {
+          content:
+            `Plantillas de equipo:\n${lineas.join('\n')}\n` +
+            `Modelos por rol: principal=${roles.principal || state.model}, rapido=${roles.rapido || roles.principal || state.model}, razonamiento=${roles.razonamiento || roles.principal || state.model}`,
+        };
+      }
+      const equipo = tw.crearEquipo(
+        String(args?.template ?? ''),
+        String(args?.task ?? ''),
+        prefs.teamworkTemplates ?? {},
+      );
+      if (!equipo) return { content: 'Plantilla desconocida o tarea vacía.', isError: true };
+      const miembros = equipo.miembros.map((m) => `## ${m.rol} (${m.titulo})\n${m.prompt}`);
+      return { content: `Equipo ${equipo.plantillaId}:\n\n${miembros.join('\n\n')}` };
+    },
+  };
+
+  const guardedTools = [planTool, askQuestionTool, askUserTool, enterPlanTool, invokeSubagentTool, defineSubagentTool, manageSubagentTool, makeSendMessageTool(), scheduleTool, notifyUserTool, runTestsTool, browserSubagent, teamworkTool, ...baseTools].map(envolverTool);
 
   const tools = new ToolRegistry().registerAll(guardedTools);
 
@@ -7119,7 +7190,23 @@ const manejarChatSend = async (event, payload) => {
     }
     const conNombre = { ...tool, name, mcp: true };
     mcpToolDefs.push(conNombre);
-    tools.register(envolverTool(conNombre));
+    // MCP Apps (2.43.1): si el resultado trae una vista HTML o un resourceUri
+    // público, se pinta como tarjeta aislada en el hilo.
+    tools.register(
+      envolverTool({
+        ...conNombre,
+        async execute(args, ctx) {
+          const resultado = await tool.execute(args, ctx);
+          try {
+            const app = require('./mcp-apps.cjs').extraerAppMcp(resultado);
+            if (app) send({ type: 'ui_artifact', ...app, sessionId: ctx?.sessionId });
+          } catch {
+            // una app MCP rota no rompe la herramienta
+          }
+          return resultado;
+        },
+      }),
+    );
   }
   // Recursos y prompts de MCP: herramientas genéricas que reciben el servidor.
   if (mcpClients.size > 0) {

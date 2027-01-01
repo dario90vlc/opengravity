@@ -295,6 +295,9 @@ contextBridge.exposeInMainWorld('api', {
   /** Renombra una conversación. */
   renameSession: (id, title) => ipcRenderer.invoke('sessions:rename', id, title),
 
+  /** Bifurca una conversación hasta el índice indicado (fork, 2.43.1). */
+  forkSession: (payload) => ipcRenderer.invoke('sessions:fork', payload),
+
   /** Exporta una conversación a Markdown. */
   exportSession: (id) => ipcRenderer.invoke('sessions:export', id),
 

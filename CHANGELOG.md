@@ -51,6 +51,12 @@ All notable changes to Opengravity are documented here.
   active workspace.
 - Agent tool `render_ui`: renders agent-authored HTML as an isolated card
   (sandboxed iframe, max 50 KB) or a public https URL, in the conversation.
+- MCP Apps: MCP tool results carrying `text/html` resources or a public
+  `resourceUri` render as an isolated card in the thread.
+- Fork conversation (conversation menu → Fork conversation, IPC
+  `sessions:fork`) creates a new session with the history up to that point.
+- Teamwork templates (`revision-paralela`, `implementar-y-verificar`,
+  `investigar`) and per-role model resolution via the `teamwork` agent tool.
 
 ### Changed
 

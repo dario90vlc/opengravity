@@ -476,6 +476,7 @@ function renderConversations() {
         { label: 'Copy name', onClick: () => copiarAlPortapapeles(session.title ?? '') },
         { label: 'Copy conversation ID', onClick: () => copiarAlPortapapeles(session.id) },
         { label: 'Export as Markdown', onClick: () => exportConversation(session.id) },
+        { label: 'Fork conversation', onClick: () => bifurcarConversacion(session.id) },
         { label: 'Delete conversation', danger: true, onClick: () => deleteConversation(session.id) },
       ]);
     });
@@ -2909,6 +2910,21 @@ async function copiarAlPortapapeles(texto) {
     const ok = document.execCommand?.('copy');
     area.remove();
     if (ok) addNotice('Copiado al portapapeles.', 'info');
+  }
+}
+
+/** Bifurca la conversación en una sesión nueva con el mismo historial (fork, 2.43.1). */
+async function bifurcarConversacion(id) {
+  try {
+    const r = await window.api.forkSession({ id });
+    if (!r?.ok) {
+      addNotice(`No se pudo bifurcar: ${r?.error ?? 'error'}`, 'error');
+      return;
+    }
+    await refreshConversations();
+    addNotice(`Conversación bifurcada: ${r.title}.`, 'info');
+  } catch (error) {
+    addNotice(`No se pudo bifurcar: ${error?.message ?? error}`, 'error');
   }
 }
 
