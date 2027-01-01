@@ -554,6 +554,24 @@ Aplicado y medido en vivo con CDP (Opengravity 0.3.1 + cambios, ventana
   («Reglas de acceso a la red»). 2 pruebas nuevas (`test/entorno-vars.test.mjs`).
 - **Projects «+»**: menú «Nuevo proyecto / Host SSH…» (antes abría el diálogo
   de carpeta directamente); Host SSH… abre Ajustes › General › SSH Remote.
+- **WSL (backend real)**: IPC `wsl:list` (`wsl.exe -l -q`), prefs
+  `wslEnabled`/`wslDistro` y en `run_command` el comando se lanza con
+  `wsl.exe -d <distro> --cd /mnt/<letra>/... -- bash -lc "<comando>"` cuando
+  está activado. En esta máquina detecta la distro «Ubuntu» (la sección la
+  muestra en vivo), pero el arranque falla con
+  `HCS_E_HYPERV_NOT_INSTALLED`: la virtualización está desactivada en el
+  firmware, así que WSL no se pudo probar en ejecución (el test se salta en
+  ese caso).
+- **Atajos nuevos**: `Ctrl+T` (nueva conversación), `Ctrl+W` (cierra pestaña
+  activa, si no panel de editor, si no panel lateral), `Ctrl+L` (foco al cuadro
+  de mensaje), `Ctrl+F` (busca conversaciones y enfoca el buscador) y `Ctrl+D`
+  (cancela el turno en curso). Medidos con CDP: `Ctrl+L` enfoca
+  `composer-input`, `Ctrl+F` abre la búsqueda con foco en `search-input`.
+- **Barra lateral**: contadores en las cabeceras de Projects / Conversations /
+  Inactive y sección plegable **Inactive** para conversaciones con más de 7
+  días sin cambios (se excluyen de Conversations). «Sin leer» no se pinta: la
+  UI es de un solo hilo activo y no hay eventos de hilos en segundo plano que
+  marquen no leídos.
 
 Sin medir en vivo (requieren más datos o backend): variante de saludo A/B,
 modelo Helium, etiqueta de cuenta, Voz, Uso/planes, Marketplace/Complementos,
@@ -570,10 +588,13 @@ Pendiente de la Fase 1:
 - Página de **Combinaciones de teclas**: lista ya los atajos implementados;
   faltan los de pestañas/foco/selección de 2.43 (`Ctrl+T/W`, `Ctrl+L`,
   `Ctrl+F`, `Ctrl+D` cancelar, `Ctrl+E` pregunta paralela, `Alt+↑/↓`…).
-- Ajustes → **Navegador**: existe (Abrir enlaces en / Ubicación de descargas /
-  Datos de navegación) pero falta «Reglas de actuación» como tabla propia.
-- Ajustes → **Entornos**: faltan WSL y Control remoto (no hay backend que los
-  use; no se pinta un interruptor que no hace nada).
-- En la barra lateral: secciones Sin leer / Inactivo y contadores.
-- Controles de ventana propios en la cabecera (hoy `titleBarOverlay` nativo).
-- Fase 2+ (herramientas, hooks, orquestación) sin empezar: ver §5.
+- Ajustes → **Navegador**: tiene «Browser Actuation Rules» que abre las reglas
+  de red (no es una tabla propia dentro de Navegador).
+- Ajustes → **Entornos**: WSL hecho (ver arriba, no ejecutable en esta máquina
+  por virtualización desactivada); **Control remoto** sin backend: no se pinta.
+- Barra lateral: «Sin leer» sin backend de hilos en segundo plano.
+- Controles de ventana: se mantienen los nativos del sistema
+  (`titleBarOverlay`, 46 px); no se añadieron botones propios para no duplicar
+  los del sistema ni perder el redimensionado nativo.
+- Fase 2+ (herramientas, hooks, orquestación, plataforma): sin empezar; ver §5
+  para el alcance.

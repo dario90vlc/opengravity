@@ -49,6 +49,8 @@
     volume: 100,
     remoteControl: false,
     envVars: '',
+    wslEnabled: false,
+    wslDistro: '',
     ssh: { host: '', port: 22, user: '', remotePath: '/', keyPath: '', hostFingerprint: '' },
     uiLanguage: 'auto',
   };
@@ -1888,6 +1890,11 @@
           atajo('Toggle model selector', [['Ctrl', 'M'], ['Ctrl', '/']]),
           atajo('Toggle project selector', [['Ctrl', ';']]),
           atajo('Toggle environment menu', [['Ctrl', '.']]),
+          atajo('New conversation (tab)', [['Ctrl', 'T']]),
+          atajo('Close tab or panel', [['Ctrl', 'W']]),
+          atajo('Focus message input', [['Ctrl', 'L']]),
+          atajo('Search conversations', [['Ctrl', 'F']]),
+          atajo('Cancel current turn', [['Ctrl', 'D']]),
         ],
       }),
     ];
@@ -2332,8 +2339,28 @@
     ];
   }
 
-  /** 2.43.1: Ajustes › Entornos (variables de entorno y secretos de red). */
+  /** Distros WSL instaladas; se cargan una vez y repintan la sección. */
+  let distrosWsl = null;
+
+  function cargarDistrosWsl() {
+    if (distrosWsl) return;
+    Promise.resolve(window.api.wslList?.())
+      .then((lista) => {
+        distrosWsl = Array.isArray(lista) ? lista : [];
+      })
+      .catch(() => {
+        distrosWsl = [];
+      })
+      .finally(() => {
+        if (active === 'environments' && !els.modal.hasAttribute('hidden')) render();
+      });
+  }
+
+  /** 2.43.1: Ajustes › Entornos (variables de entorno, WSL y secretos de red). */
   function renderEnvironments() {
+    cargarDistrosWsl();
+    const distros = distrosWsl ?? [];
+    const wslDisponible = distros.length > 0;
     const area = makeTextarea({
       value: prefs.envVars ?? '',
       placeholder: 'NODE_ENV=development\nAPI_BASE=https://api.ejemplo.test',
@@ -2349,6 +2376,33 @@
             label: 'Variables',
             desc: 'Las claves con KEY, TOKEN, SECRET, PASSWORD, CREDENTIAL o AUTH se ignoran: para secretos usa Secretos de red.',
             control: area,
+          }),
+        ],
+      }),
+      makeSection({
+        title: 'WSL',
+        desc: wslDisponible
+          ? 'Ejecuta los comandos del agente en una distro de Windows Subsystem for Linux.'
+          : 'No se encontró ninguna distro WSL instalada (wsl.exe -l -q).',
+        rows: [
+          makeRow({
+            label: 'Run commands in WSL',
+            desc: 'Solo para comandos de terminal; el resto de herramientas sigue en Windows.',
+            control: makeToggle({
+              value: prefs.wslEnabled === true,
+              onChange: (value) => setPref('wslEnabled', value),
+            }),
+          }),
+          makeRow({
+            label: 'Distribution',
+            desc: 'Distro de WSL donde se ejecutan los comandos.',
+            control: makeSelect({
+              options: wslDisponible ? distros : ['(none)'],
+              value: wslDisponible
+                ? (distros.includes(prefs.wslDistro) ? prefs.wslDistro : distros[0])
+                : '(none)',
+              onChange: (value) => setPref('wslDistro', value),
+            }),
           }),
         ],
       }),

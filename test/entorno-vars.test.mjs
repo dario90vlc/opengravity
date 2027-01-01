@@ -41,3 +41,23 @@ test('las variables con pinta de secreto no se pasan al comando', async () => {
     await herramientas.matarTodasLasTareas();
   }
 });
+
+test('con WSL activado, run_command lanza el comando dentro de la distro', async (t) => {
+  const tool = herramientas.makeRunCommandTool(
+    () => process.cwd(),
+    () => ({ wslEnabled: true, wslDistro: 'Ubuntu', envVars: 'OG_WSL=hola-wsl' }),
+  );
+  try {
+    const r = await tool.execute(
+      { command: 'echo "$OG_WSL"', waitDurationSeconds: 8000, taskName: 'wsl check' },
+      { cwd: process.cwd() },
+    );
+    if (/HCS_E_HYPERV|no se puede iniciar|not installed|cannot be started/i.test(r.content)) {
+      t.skip('WSL registrado pero la virtualización está desactivada en esta máquina');
+      return;
+    }
+    assert.match(r.content, /hola-wsl/);
+  } finally {
+    await herramientas.matarTodasLasTareas();
+  }
+});

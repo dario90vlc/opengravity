@@ -432,10 +432,15 @@ function renderConversations() {
     agrupar === 'none'
       ? []
       : visible.filter((s) => ui.project && ((s.project ?? s.cwd) === ui.project));
-  const otras =
+  const todasOtras =
     agrupar === 'none'
       ? visible
       : visible.filter((s) => !ui.project || (s.project ?? s.cwd) !== ui.project);
+  // 2.43.1: lo que lleva más de 7 días sin cambios va a «Inactive».
+  const LIMITE_INACTIVO = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const esInactiva = (s) => porFecha(s) > 0 && porFecha(s) < LIMITE_INACTIVO;
+  const otras = todasOtras.filter((s) => !esInactiva(s));
+  const inactivas = todasOtras.filter(esInactiva);
 
   const listaProyecto = document.getElementById('project-conversations');
   if (listaProyecto) listaProyecto.replaceChildren();
@@ -488,6 +493,26 @@ function renderConversations() {
   for (const session of otras) {
     els.conversationList.append(crearFila(session, false));
   }
+
+  // Inactivas, en su propia sección plegable con contador.
+  const listaInactivas = document.getElementById('inactive-list');
+  if (listaInactivas) {
+    listaInactivas.replaceChildren();
+    for (const session of inactivas) listaInactivas.append(crearFila(session, false));
+    const bloqueInactivas = document.getElementById('inactive-section');
+    const plegada = document.getElementById('btn-toggle-inactive')?.getAttribute('aria-expanded') === 'false';
+    if (bloqueInactivas) bloqueInactivas.hidden = inactivas.length === 0;
+    listaInactivas.hidden = inactivas.length === 0 || plegada;
+  }
+
+  // Contadores de sección (Proyectos / Conversaciones / Inactivas).
+  const contador = (id, n) => {
+    const nodo = document.getElementById(id);
+    if (nodo) nodo.textContent = n > 0 ? String(n) : '';
+  };
+  contador('count-projects', delProyecto.length);
+  contador('count-conversations', otras.length);
+  contador('count-inactive', inactivas.length);
 
   // Si no queda ninguna conversación suelta, el bloque de «Conversations» se oculta.
   const seccion = els.conversationList.closest('.sidebar__section');
@@ -8328,6 +8353,7 @@ async function boot() {
   // Cabeceras plegables de la barra lateral (Projects y Conversations).
   conectarSeccionPlegable('btn-toggle-projects', 'project-list');
   conectarSeccionPlegable('btn-toggle-conversations', 'conversation-list');
+  conectarSeccionPlegable('btn-toggle-inactive', 'inactive-list');
 
   // El webview existe desde el arranque: se cablea antes de abrir la vista.
   conectarNavegador();
@@ -8431,6 +8457,37 @@ async function boot() {
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'b') {
       event.preventDefault();
       toggleEditorPane();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 't') {
+      event.preventDefault();
+      newConversation();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'w') {
+      event.preventDefault();
+      if (ui.activeTab) closeTab(ui.activeTab);
+      else if (!els.editorPane.hidden) toggleEditorPane(false);
+      else if (els.auxPanel && !els.auxPanel.hidden) cerrarPanelLateral();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'l') {
+      event.preventDefault();
+      els.input?.focus();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      toggleSearch(true);
+      els.searchInput?.focus();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'd') {
+      event.preventDefault();
+      if (ui.busy) {
+        void window.api.abortChat();
+        addNotice('Turno detenido.', 'info');
+      }
       return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key === ',') {

@@ -1890,7 +1890,16 @@ function makeRunCommandTool(getCwd, getPrefs) {
       }
 
       if (!child) {
-        if (process.platform === 'win32') {
+        const distroWsl = String(prefs?.wslDistro ?? '').trim();
+        if (process.platform === 'win32' && prefs?.wslEnabled === true && distroWsl && !usaSandbox) {
+          // Ajustes › Entornos › WSL: los comandos corren dentro de la distro.
+          const rutaWsl = cwd.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, letra) => `/mnt/${letra.toLowerCase()}`);
+          child = spawn(
+            'wsl.exe',
+            ['-d', distroWsl, '--cd', rutaWsl, '--', 'bash', '-lc', command],
+            { cwd, windowsHide: true, env: entorno },
+          );
+        } else if (process.platform === 'win32') {
           /*
            * El prompt y la tarjeta de `list_directory` hablan de PowerShell.
            * `shell: true` lanzaba cmd.exe, así que `Get-ChildItem` y `$env:`

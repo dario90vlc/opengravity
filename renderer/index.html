@@ -135,6 +135,7 @@
               aria-expanded="true"
             >
               <span>Projects</span>
+              <span class="sidebar__count" id="count-projects"></span>
               <span class="sidebar__section-chevron" data-icon="chevronDown"></span>
             </button>
             <button class="sidebar__section-add" id="btn-display-options" aria-label="Display Options">
@@ -161,6 +162,7 @@
               aria-expanded="true"
             >
               <span>Conversations</span>
+              <span class="sidebar__count" id="count-conversations"></span>
               <span class="sidebar__section-chevron" data-icon="chevronDown"></span>
             </button>
             <button class="sidebar__section-add" id="btn-new-conversation-4" aria-label="New Conversation">
@@ -170,6 +172,21 @@
           <div class="sidebar__list" id="conversation-list">
             <div class="sidebar__empty">Sin conversaciones</div>
           </div>
+
+          <!-- 2.43.1: conversaciones inactivas (más de 7 días sin cambios) -->
+          <div class="sidebar__section" id="inactive-section" hidden>
+            <button
+              type="button"
+              class="sidebar__section-title"
+              id="btn-toggle-inactive"
+              aria-expanded="true"
+            >
+              <span>Inactive</span>
+              <span class="sidebar__count" id="count-inactive"></span>
+              <span class="sidebar__section-chevron" data-icon="chevronDown"></span>
+            </button>
+          </div>
+          <div class="sidebar__list" id="inactive-list" hidden></div>
 
           <div class="sidebar__footer">
             <button class="sidebar__action" id="btn-settings">

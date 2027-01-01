@@ -31,6 +31,13 @@ All notable changes to Opengravity are documented here.
 - Settings → **Environments**: user environment variables (KEY=value per line,
   secret-looking keys dropped) passed to `run_command`, plus a shortcut to the
   network access rules. Projects “+” opens New Project / SSH Host…
+- Settings → **Environments → WSL**: lists installed distros (`wsl.exe -l -q`)
+  and runs `run_command` inside the chosen distro when enabled.
+- Shortcuts `Ctrl+T` (new conversation), `Ctrl+W` (close tab/panel), `Ctrl+L`
+  (focus input), `Ctrl+F` (search conversations) and `Ctrl+D` (cancel turn);
+  the Shortcuts page lists them.
+- Sidebar section counters and a collapsible **Inactive** section for
+  conversations untouched for more than 7 days.
 
 ### Changed
 

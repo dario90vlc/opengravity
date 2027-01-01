@@ -3937,6 +3937,27 @@ ipcMain.handle('sessions:delete', async (_event, id) => {
 // Controles de ventana
 // ---------------------------------------------------------------------------
 
+/** Distros WSL instaladas (Ajustes › Entornos › WSL). Lista vacía si no hay WSL. */
+ipcMain.handle('wsl:list', () => new Promise((resolve) => {
+  if (process.platform !== 'win32') {
+    resolve([]);
+    return;
+  }
+  const { execFile } = require('node:child_process');
+  execFile('wsl.exe', ['-l', '-q'], { windowsHide: true, timeout: 8000 }, (error, stdout) => {
+    if (error) {
+      resolve([]);
+      return;
+    }
+    const distros = String(stdout ?? '')
+      .replace(/\u0000/g, '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    resolve(distros);
+  });
+}));
+
 ipcMain.handle('window:minimize', () => {
   mainWindow?.minimize();
 });

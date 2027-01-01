@@ -301,6 +301,9 @@ contextBridge.exposeInMainWorld('api', {
   /** Borra una conversación. */
   deleteSession: (id) => ipcRenderer.invoke('sessions:delete', id),
 
+  /** Distros WSL instaladas (para Ajustes › Entornos). */
+  wslList: () => ipcRenderer.invoke('wsl:list'),
+
   // --- Controles de ventana ---
   minimize: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
