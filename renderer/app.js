@@ -4201,6 +4201,17 @@ function handleChatEvent(event) {
       break;
     }
 
+    case 'hook_stop': {
+      addNotice(`Hook Stop: ${event.message}`, 'info');
+      break;
+    }
+
+    case 'task_boundary': {
+      const b = event.boundary ?? {};
+      addNotice(`Fase: ${b.title ?? ''}${b.summary ? ` — ${b.summary}` : ''}`, 'info');
+      break;
+    }
+
     case 'error': {
       const bubble = ui.streamingEl ?? addAssistantMessage();
       bubble.classList.add('is-error');

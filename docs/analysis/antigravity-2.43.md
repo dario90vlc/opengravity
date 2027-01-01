@@ -622,6 +622,24 @@ Pendiente de la Fase 1:
   queda oculto.
 - Pruebas: `test/tareas-herramientas.test.mjs` (3).
 
-Pendiente de Fase 2: hooks de ciclo de vida estilo Claude
-(STOP/PRE_INVOCATION/POST_INVOCATION), herramientas `task_boundary` /
-`workspace_api` / `skill_search`, MCP Apps, webview_browser y URL artifacts.
+- **`skill_search`** (`skills.cjs`): busca skills por palabras en nombre (+5),
+  descripción (+3) y cuerpo (+1), top 10, devuelve ruta y descripción.
+- **`task_boundary`** (`tools-extra.cjs`): marca el paso de fase
+  (`title`, `summary`), emite `chat:event` `task_boundary` y el renderer lo
+  muestra como aviso «Fase: …».
+- **Hooks de ciclo de vida** (`electron/hooks-ciclo.cjs`): lee
+  `.opengravity/hooks.json` y `.claude/settings.json` (formato Claude Code,
+  `{hooks:{PreToolUse|PostToolUse|Stop:[{matcher?,hooks:[{type:'command',command}]}]}}`,
+  también la forma simple `{command,matcher?}`). `conHooks` ejecuta
+  **PreToolUse** antes de la herramienta (bloquea con salida 2 o
+  `{"decision":"block"|"permissionDecision":"deny"}`) y **PostToolUse**
+  después (sus avisos se añaden al resultado). **Stop** se ejecuta al acabar el
+  turno y su aviso se envía como evento `hook_stop` (el renderer lo muestra con
+  `addNotice`); no reabre el turno. Timeout de 15 s por comando, stdin JSON con
+  el payload, `OG_HOOK_EVENT` / `OG_HOOK_TOOL` en el entorno. Pruebas:
+  `test/hooks-ciclo.test.mjs` (6) y `test/herramientas-fase2.test.mjs` (5).
+
+Pendiente de Fase 2: `workspace_api`, MCP Apps, webview_browser y URL
+artifacts/generative UI. La importación de hooks de Claude cubre el formato de
+comandos de proyecto; faltan los hooks de usuario globales (`~/.claude`) y que
+Stop pueda forzar otro turno.

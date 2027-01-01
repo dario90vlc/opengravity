@@ -54,6 +54,7 @@ const {
   makeRunCommandTool,
   makeUpdateStepsTool,
   makeUpdateFocusTool,
+  makeTaskBoundaryTool,
   makeCommandStatusTool,
   makeManageTaskTool,
   makeSearchWebTool,
@@ -90,7 +91,7 @@ const { SKILL_CATALOG, buildPromptExtras } = require('./prompt-extras.cjs');
 const { correrEnParalelo } = require('./subagent-merge.cjs');
 const { resetSessionState } = require('./session-state.cjs');
 const { CicloDePlan, PROMPT_PLANNER, PROMPT_EXECUTOR, HERRAMIENTAS_DE_LECTURA } = require('./plan-mode.cjs');
-const { descubrirSkills, bloqueDeSkills, makeSkillTool } = require('./skills.cjs');
+const { descubrirSkills, bloqueDeSkills, makeSkillTool, makeSkillSearchTool } = require('./skills.cjs');
 const { descubrirReglas, bloqueDeReglas, RULES_BUDGET_TOKENS } = require('./rules.cjs');
 const { resolverRutaApp } = require('./protocol-path.cjs');
 const { compilarCron, siguienteEjecucion, describirCron } = require('./cron.cjs');
@@ -4225,12 +4226,16 @@ ipcMain.handle('tools:list', async () => {
     makeUpdateFocusTool((focus, ctx) =>
       mainWindow?.webContents.send('chat:event', { type: 'task_focus', focus, sessionId: ctx?.sessionId }),
     ),
+    makeTaskBoundaryTool((boundary, ctx) =>
+      mainWindow?.webContents.send('chat:event', { type: 'task_boundary', boundary, sessionId: ctx?.sessionId }),
+    ),
     makeCommandStatusTool(),
     makeManageTaskTool(),
     makeSearchWebTool(() => state.prefs),
     makeViewCodeItemTool(() => state.cwd),
     makeMemoryTool(getMemoria(), () => state.cwd),
     makeSkillTool(() => descubrirSkills(state.cwd)),
+    makeSkillSearchTool(() => descubrirSkills(state.cwd)),
     makeRunWorkflowTool(() => state.cwd, (a, c) => makeRunCommandTool(() => state.cwd, () => state.prefs).execute(a, c)),
     makeRunExtensionCodeTool(() => state.cwd, (a, c) => makeRunCommandTool(() => state.cwd, () => state.prefs).execute(a, c)),
     ...makeBrowserTools(() => state.prefs, (message, detail) =>
@@ -5528,12 +5533,16 @@ ipcMain.handle('chat:send', async (event, payload) => {
     makeUpdateFocusTool((focus, ctx) =>
       mainWindow?.webContents.send('chat:event', { type: 'task_focus', focus, sessionId: ctx?.sessionId }),
     ),
+    makeTaskBoundaryTool((boundary, ctx) =>
+      mainWindow?.webContents.send('chat:event', { type: 'task_boundary', boundary, sessionId: ctx?.sessionId }),
+    ),
     makeCommandStatusTool(),
     makeManageTaskTool(),
     makeSearchWebTool(() => state.prefs),
     makeViewCodeItemTool(() => state.cwd),
     makeMemoryTool(getMemoria(), () => state.cwd),
     makeSkillTool(() => descubrirSkills(state.cwd)),
+    makeSkillSearchTool(() => descubrirSkills(state.cwd)),
     makeRunWorkflowTool(() => state.cwd, (a, c) => makeRunCommandTool(() => state.cwd, () => state.prefs).execute(a, c)),
     makeRunExtensionCodeTool(() => state.cwd, (a, c) => makeRunCommandTool(() => state.cwd, () => state.prefs).execute(a, c)),
     ...makeBrowserTools(() => state.prefs, (message, detail) =>
@@ -7529,6 +7538,25 @@ ipcMain.handle('chat:send', async (event, payload) => {
       } catch {
         // guardar es best-effort: no rompe la conversación
       }
+    }
+
+    // Hook STOP (2.43.1): se ejecuta al acabar el turno; su aviso se muestra
+    // como noticia, sin reabrir el turno.
+    try {
+      const parada = require('./hooks-ciclo.cjs').ejecutarEvento(
+        'Stop',
+        {
+          hook_event_name: 'Stop',
+          session_id: state.sessionId,
+          cwd: state.cwd,
+          stop_hook_active: false,
+        },
+        state.cwd,
+      );
+      const mensaje = parada.bloqueado ? parada.motivo : parada.avisos.join(' ');
+      if (mensaje) send({ type: 'hook_stop', message: mensaje });
+    } catch {
+      // un hook roto no rompe el turno
     }
 
     send({

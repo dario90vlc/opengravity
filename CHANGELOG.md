@@ -41,6 +41,11 @@ All notable changes to Opengravity are documented here.
 - Agent tools `update_steps` and `update_focus` (Antigravity 2.43.1): publish
   the turn checklist and current focus; the conversation shows a live task list
   above the composer.
+- Agent tools `skill_search` (ranked search over project skills) and
+  `task_boundary` (phase change notice).
+- Lifecycle hooks: `PreToolUse` (can block), `PostToolUse` (adds notes) and
+  `Stop` (notice at end of turn), read from `.opengravity/hooks.json` or
+  `.claude/settings.json` in Claude Code format.
 
 ### Changed
 

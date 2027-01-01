@@ -295,10 +295,66 @@ function makeSkillTool(getSkills) {
   };
 }
 
+/** Herramienta `skill_search` (2.43.1): busca skills por texto en nombre, descripción y cuerpo. */
+function makeSkillSearchTool(getSkills) {
+  return {
+    name: 'skill_search',
+    description:
+      'Busca skills del proyecto por palabras (nombre, descripción y contenido) y devuelve ' +
+      'las que más coinciden con su descripción. Usa `skill` con action=load para cargar una.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Palabras a buscar, separadas por espacios.' },
+      },
+      required: ['query'],
+    },
+    async execute(args) {
+      const skills = await getSkills();
+      const terminos = String(args?.query ?? '')
+        .toLowerCase()
+        .split(/\s+/)
+        .filter((t) => t.length >= 2);
+      if (skills.length === 0) {
+        return { content: 'No hay skills en este proyecto.' };
+      }
+      if (terminos.length === 0) {
+        return { content: 'Indica al menos una palabra de búsqueda.' };
+      }
+      const puntuadas = skills
+        .map((skill) => {
+          const nombre = String(skill.name ?? '').toLowerCase();
+          const desc = String(skill.description ?? '').toLowerCase();
+          const cuerpo = String(skill.cuerpo ?? '').toLowerCase();
+          let puntos = 0;
+          for (const t of terminos) {
+            if (nombre.includes(t)) puntos += 5;
+            if (desc.includes(t)) puntos += 3;
+            if (cuerpo.includes(t)) puntos += 1;
+          }
+          return { skill, puntos };
+        })
+        .filter((x) => x.puntos > 0)
+        .sort((a, b) => b.puntos - a.puntos)
+        .slice(0, 10);
+      if (puntuadas.length === 0) {
+        return { content: `Ninguna skill coincide con "${args?.query}".` };
+      }
+      const lineas = puntuadas.map(
+        ({ skill, puntos }) =>
+          `- ${skill.name} (${puntos} pts, ${skill.relative})` +
+          (skill.description ? `\n  ${skill.description}` : ''),
+      );
+      return { content: `Skills encontradas (${puntuadas.length}):\n${lineas.join('\n')}` };
+    },
+  };
+}
+
 module.exports = {
   descubrirSkills,
   buscarSkill,
   bloqueDeSkills,
   makeSkillTool,
+  makeSkillSearchTool,
   parsearFrontmatter,
 };

@@ -326,6 +326,21 @@ function conHooks(tool, opciones) {
       actuales = reglas.args;
       notas.push(...reglas.notas);
 
+      // Hooks de ciclo de vida (2.43.1): PRE_INVOCATION puede bloquear la llamada.
+      const ciclo = require('./hooks-ciclo.cjs');
+      const pre = ciclo.ejecutarEvento(
+        'PreToolUse',
+        { hook_event_name: 'PreToolUse', tool_name: tool.name, tool_input: actuales, cwd: getCwd() },
+        getCwd(),
+      );
+      if (pre.bloqueado) {
+        return {
+          content: `Bloqueado por un hook (PreToolUse): ${pre.motivo}`,
+          isError: true,
+        };
+      }
+      for (const aviso of pre.avisos) notas.push(`hook: ${aviso}`);
+
       const resultado = await tool.execute(actuales, ctx);
       if (!resultado || typeof resultado.content !== 'string') return resultado;
 
@@ -349,6 +364,20 @@ function conHooks(tool, opciones) {
         contenido = truncado.texto;
         avisos.push('Resultado sustituido por un preview (el original se guardó en disco).');
       }
+
+      // POST_INVOCATION: sus avisos se añaden al resultado, nunca lo deshacen.
+      const post = ciclo.ejecutarEvento(
+        'PostToolUse',
+        {
+          hook_event_name: 'PostToolUse',
+          tool_name: tool.name,
+          tool_input: actuales,
+          tool_response: contenido.slice(0, 4000),
+          cwd: getCwd(),
+        },
+        getCwd(),
+      );
+      for (const aviso of post.avisos) notas.push(`hook: ${aviso}`);
 
       if (notas.length > 0) avisos.push(`Hooks: ${notas.join('; ')}.`);
 

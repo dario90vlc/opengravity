@@ -2092,6 +2092,35 @@ function makeCommandStatusTool() {
   };
 }
 
+/** Herramienta 2.43.1: marca el paso de una fase a otra del trabajo. */
+function makeTaskBoundaryTool(onChange) {
+  return {
+    name: 'task_boundary',
+    description:
+      'Marca una transición entre fases del trabajo (explorar → implementar → verificar…) ' +
+      'con un título y un resumen de lo hecho hasta ahora. Queda como aviso en la conversación.',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Nombre de la nueva fase.' },
+        summary: { type: 'string', description: 'Qué se ha completado en la fase anterior.' },
+      },
+      required: ['title'],
+    },
+    async execute(args, ctx) {
+      const titulo = String(args?.title ?? '').slice(0, 120).trim();
+      if (!titulo) return { content: 'Falta el título de la fase.', isError: true };
+      const resumen = String(args?.summary ?? '').slice(0, 400).trim();
+      try {
+        onChange?.({ title: titulo, summary: resumen }, ctx);
+      } catch {
+        // sin ventana: basta el aviso textual
+      }
+      return { content: `Fase: ${titulo}${resumen ? ` — ${resumen}` : ''}` };
+    },
+  };
+}
+
 /** Herramienta 2.43.1: lista de tareas del turno (checklist visible en la conversación). */
 function makeUpdateStepsTool(onChange) {
   return {
@@ -2729,6 +2758,7 @@ module.exports = {
   setAlTerminarTarea,
   makeUpdateStepsTool,
   makeUpdateFocusTool,
+  makeTaskBoundaryTool,
   makeCommandStatusTool,
   makeManageTaskTool,
   makeSearchWebTool,
