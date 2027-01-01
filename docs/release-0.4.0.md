@@ -1,15 +1,18 @@
 # Publicar Opengravity 0.4.0
 
-Estado: **publicada** el 2027-01-01:
+Estado: **publicada** el 2027-01-01 (sustituida por la 0.4.1, que añade el icono
+`edit` que faltaba y ajusta `engines.node`):
 <https://github.com/dario90vlc/opengravity/releases/tag/v0.4.0>
+Ver la release vigente en `docs/release-0.4.1.md`.
 
 Commit y tag: `25aaaba` (`v0.4.0`), empujados a `origin`; la release tiene los
 cinco assets de la tabla y sus `digest` de GitHub coinciden con los SHA-256
 locales (`Opengravity-Setup-0.4.0.exe` `5238bbdb…`, `Opengravity-0.4.0.exe`
 `417e2c1b…`).
-Verificación: `npm test` en entorno limpio → **750 pruebas, 749 pasan, 0 fallan,
+Verificación: `npm test` en entorno limpio → **752 pruebas, 751 pasan, 0 fallan,
 1 skip (WSL)**; `npm run verify:installer` → «entregable, con lo avisado a la
-vista» e instalación/arranque/terminal/cierre/desinstalación NSIS en verde.
+vista» e instalación/arranque/terminal/cierre/desinstalación NSIS en verde;
+el portable `Opengravity-0.4.0.exe` arranca y carga la app (CDP).
 
 ## Ficheros que se suben a la release
 
@@ -21,8 +24,7 @@ vista» e instalación/arranque/terminal/cierre/desinstalación NSIS en verde.
 | `release/latest.yml` | 351 B | feed de `electron-updater` (`size` 132 351 831, `sha512` `juZyInWpzTbA4ZL05EAR+yQnvw9u8rltz6anHgZEV0SePcQrAtAbbY4IDl7ZY0DRXHvNNOO51OWgI2AToUDanQ==`) |
 | `release/SHA256SUMS.txt` | — | huellas de los dos `.exe` |
 
-No se suben los artefactos antiguos de 0.2.0/0.3.0/0.3.1 que siguen en
-`release/`.
+No se sube el artefacto antiguo de la 0.3.1 que sigue en `release/`.
 
 ## Pasos
 

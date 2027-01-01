@@ -53,6 +53,13 @@ A standalone Electron app — not an extension — with **Monaco** as the editor
 > reference analysis that informed the design decisions.
 
 
+### What changed in 0.4.1
+
+- The **Replace** field of the search panel now shows its pencil icon
+  (`data-icon="edit"` had no glyph); the icon test covers every icon the UI
+  references and the inline SVG paths.
+- `engines.node` is `>=22.12` to match the Electron 44 tooling.
+
 ### What changed in 0.4.0
 
 0.4.0 catches up with Antigravity 2.43.1 (docs/analysis/antigravity-2.43.md)
@@ -63,17 +70,17 @@ and moves to Electron 44.
   from Settings (two selectors per tool plus the effective decision).
 - **Teamwork from Settings**: edit built-in team templates, create your own and
   pick the model for each role (`principal` / `rapido` / `razonamiento`).
-- **Notebooks that run**: `edit_notebook(execute)` runs cells in one shared
-  process per notebook (Python, JavaScript, Bash) in the notebook's folder, with
-  the code shown in the approval prompt, hooks/security monitor coverage, undo
-  snapshot and `<temporal>` in stored tracebacks.
+- **Notebooks that run**: `edit_notebook(execute)` runs the chosen cells in a
+  single process per execution (Python, JavaScript, Bash) in the notebook's
+  folder, with the code shown in the approval prompt, hooks/security monitor
+  coverage, undo snapshot and `<temporal>` in stored tracebacks.
 - **Swarm and Battle Mode** behind a flag with a cost warning: one git worktree
   per candidate plus a judge, cleaned up on partial failure.
 - **WSL and SSH**: a **Conectar** button that probes the distro and reports the
   real error, readable WSL diagnostics (`WSL_UTF8=1`), and saved SSH hosts.
 - **Electron 44.13.4 / Chromium 152**: the 0.4.0 installers are built and
   verified with `npm run verify:installer`.
-- Suite: **750 tests**, 1 skipped on machines without WSL virtualization.
+- Suite: **752 tests**, 1 skipped on machines without WSL virtualization.
 
 ### What changed in 0.3.1
 
@@ -196,7 +203,7 @@ and capabilities, and closes the failure modes found in the full audit.
 
 ### Getting started
 
-Requires **Node 22+**.
+Requires **Node 22.12+**.
 
 ```bash
 npm install
@@ -229,9 +236,9 @@ npm run dist
 
 This leaves two files in `release/`:
 
-- **`Opengravity-Setup-0.4.0.exe`**: installer (choose a folder, create Start
+- **`Opengravity-Setup-0.4.1.exe`**: installer (choose a folder, create Start
   Menu and desktop shortcuts).
-- **`Opengravity-0.4.0.exe`**: portable, runs without installing.
+- **`Opengravity-0.4.1.exe`**: portable, runs without installing.
 
 `npm run dist:dir` builds only the unpacked app (`release/win-unpacked`), useful
 for inspecting the contents without installing. Executables are not versioned:
@@ -252,13 +259,13 @@ downloaded is the one that was published:
 
 ```powershell
 # 1) Hash of the downloaded file
-Get-FileHash "Opengravity-Setup-0.4.0.exe" -Algorithm SHA256
+Get-FileHash "Opengravity-Setup-0.4.1.exe" -Algorithm SHA256
 
 # 2) Compare it with the published release hash
 Get-Content SHA256SUMS.txt
 
 # 3) If they match, remove the “downloaded from the internet” mark
-Unblock-File "Opengravity-Setup-0.4.0.exe"
+Unblock-File "Opengravity-Setup-0.4.1.exe"
 ```
 
 If the hash does not match, do not install it: it is not the published file.
@@ -580,6 +587,14 @@ Aplicación Electron propia — no una extensión — con **Monaco** como editor
 > análisis de referencia que motivó las decisiones de diseño.
 
 
+### Qué cambia en 0.4.1
+
+- El campo **Reemplazar** del buscador ya muestra su icono de lápiz
+  (`data-icon="edit"` no tenía glifo); la prueba de iconos cubre todos los que
+  usa la interfaz y las rutas SVG inline.
+- `engines.node` pasa a `>=22.12` para encajar con las herramientas de
+  Electron 44.
+
 ### Qué cambia en 0.4.0
 
 La 0.4.0 se pone al día con Antigravity 2.43.1 (`docs/analysis/antigravity-2.43.md`)
@@ -591,17 +606,17 @@ y pasa a Electron 44.
   decisión efectiva).
 - **Teamwork desde Ajustes**: edita las plantillas integradas, crea las tuyas y
   elige el modelo de cada rol (`principal` / `rapido` / `razonamiento`).
-- **Notebooks que se ejecutan**: `edit_notebook(execute)` corre las celdas en un
-  mismo proceso por cuaderno (Python, JavaScript, Bash) en la carpeta del
-  cuaderno, con el código en la aprobación, monitor de seguridad y hooks,
-  snapshot para deshacer y `<temporal>` en los tracebacks guardados.
+- **Notebooks que se ejecutan**: `edit_notebook(execute)` corre las celdas
+  elegidas en un mismo proceso por ejecución (Python, JavaScript, Bash) en la
+  carpeta del cuaderno, con el código en la aprobación, monitor de seguridad y
+  hooks, snapshot para deshacer y `<temporal>` en los tracebacks guardados.
 - **Swarm y Battle Mode** tras un flag con aviso de coste: un worktree de git
   por candidato más juez, con limpieza si falla a medias.
 - **WSL y SSH**: botón **Conectar** que prueba la distro y muestra el error
   real, diagnósticos de WSL legibles (`WSL_UTF8=1`) y hosts SSH guardados.
 - **Electron 44.13.4 / Chromium 152**: los instaladores de la 0.4.0 se generan y
   verifican con `npm run verify:installer`.
-- Suite: **750 pruebas**, 1 omitida en equipos sin virtualización para WSL.
+- Suite: **752 pruebas**, 1 omitida en equipos sin virtualización para WSL.
 
 ### Qué cambia en 0.3.1
 
@@ -727,7 +742,7 @@ capacidades de 0.2.0 y cierra los fallos encontrados en la auditoría completa.
 
 ### Arrancar
 
-Requiere **Node 22+**.
+Requiere **Node 22.12+**.
 
 ```bash
 npm install
@@ -759,9 +774,9 @@ npm run dist
 
 Deja dos ficheros en `release/`:
 
-- **`Opengravity-Setup-0.4.0.exe`**: instalador (elige carpeta, acceso directo
+- **`Opengravity-Setup-0.4.1.exe`**: instalador (elige carpeta, acceso directo
   en el menú Inicio y en el escritorio).
-- **`Opengravity-0.4.0.exe`**: portable, se ejecuta sin instalar.
+- **`Opengravity-0.4.1.exe`**: portable, se ejecuta sin instalar.
 
 `npm run dist:dir` genera solo la aplicación desempaquetada (`release/win-unpacked`),
 útil para comprobar el contenido sin instalar. Los ejecutables no se versionan:
@@ -782,13 +797,13 @@ el fichero que bajaste es el que se publicó:
 
 ```powershell
 # 1) Huella del fichero descargado
-Get-FileHash "Opengravity-Setup-0.4.0.exe" -Algorithm SHA256
+Get-FileHash "Opengravity-Setup-0.4.1.exe" -Algorithm SHA256
 
 # 2) Compárala con la que se publicó junto a la release
 Get-Content SHA256SUMS.txt
 
 # 3) Si coincide, quita la marca de «descargado de internet»
-Unblock-File "Opengravity-Setup-0.4.0.exe"
+Unblock-File "Opengravity-Setup-0.4.1.exe"
 ```
 
 Si la huella no coincide, no lo instales: no es el fichero publicado. Y si

@@ -7,6 +7,12 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const fuente = fs.readFileSync(new URL('../renderer/icons.js', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../renderer/index.html', import.meta.url), 'utf8');
+const rendererDir = new URL('../renderer/', import.meta.url);
+const scripts = fs
+  .readdirSync(rendererDir)
+  .filter((n) => n.endsWith('.js') && n !== 'icons.js')
+  .map((n) => fs.readFileSync(new URL(n, rendererDir), 'utf8'));
 
 function cargarIconos() {
   const contexto = { window: {} };
@@ -70,4 +76,34 @@ test('Icon devuelve cadena vacía para un icono desconocido', () => {
   const win = cargarIconos();
   assert.equal(win.Icon('no-existe'), '');
   assert.match(win.Icon('terminal'), /width="16"/);
+});
+
+test('cada data-icon de index.html y cada Icon(...) literal existe en el set', () => {
+  const win = cargarIconos();
+  const set = new Set(win.ICON_NAMES);
+  const usadosHtml = [...new Set([...html.matchAll(/data-icon="([^"]+)"/g)].map((m) => m[1]))];
+  assert.ok(usadosHtml.length > 20, 'se esperaban los data-icon de la interfaz');
+  for (const nombre of usadosHtml) {
+    assert.ok(set.has(nombre), `data-icon="${nombre}" no está en ICON_NAMES`);
+    assert.match(win.Icon(nombre, 16), /<path d="[^"]+" \/>/, `data-icon="${nombre}" pinta vacío`);
+  }
+  const usadosJs = new Set();
+  for (const js of scripts) {
+    for (const m of js.matchAll(/Icon\(\s*'([^']+)'/g)) usadosJs.add(m[1]);
+  }
+  for (const nombre of usadosJs) {
+    assert.ok(set.has(nombre), `Icon('${nombre}') no está en ICON_NAMES`);
+  }
+});
+
+test('las rutas SVG inline de index.html y app.js son válidas', () => {
+  const rutas = [...html.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
+  for (const js of scripts) {
+    for (const m of js.matchAll(/<path d="([^"]+)"/g)) rutas.push(m[1]);
+  }
+  assert.ok(rutas.length >= 12, `se esperaban las rutas inline (hay ${rutas.length})`);
+  for (const ruta of rutas) {
+    assert.ok(!ruta.includes('|'), `ruta inline con |: ${ruta.slice(0, 40)}`);
+    assert.equal(validarRuta(ruta), null, `ruta inline inválida: ${ruta.slice(0, 60)}`);
+  }
 });

@@ -2,6 +2,23 @@
 
 All notable changes to Opengravity are documented here.
 
+## [0.4.1] — 2027-01-01
+
+### Fixed
+
+- The Replace field of the search panel showed an empty icon:
+  `data-icon="edit"` had no glyph in `renderer/icons.js`. The `edit` icon is
+  added, and `test/icons.test.mjs` now fails if any `data-icon` in
+  `index.html`, any literal `Icon('…')` in `renderer/*.js` or any inline SVG
+  path is missing or malformed.
+
+### Changed
+
+- `engines.node` is `>=22.12` (README included) to match Electron 44's tooling
+  (`@electron/get`).
+- README wording for notebook execution: one process per execution (the chosen
+  cells), not a shared process per notebook.
+
 ## [0.4.0] — 2027-01-01
 
 ### Added
@@ -70,8 +87,8 @@ All notable changes to Opengravity are documented here.
   pick the model for each role (`principal` / `rapido` / `razonamiento`).
   Template ids, roles and lengths are sanitized before use.
 - **Notebook execution**: `edit_notebook` gains `execute` (one cell or all code
-  cells) running in a single shared process per notebook (Python, JavaScript or
-  Bash), in the notebook's folder, waiting for completion. Outputs and
+  cells) running the selected cells in a single process per run (Python,
+  JavaScript or Bash), in the notebook's folder, waiting for completion. Outputs and
   `execution_count` are written back; the permission prompt shows the code
   cells, and the run passes through the security monitor and `run_command`
   hooks.
@@ -99,7 +116,9 @@ All notable changes to Opengravity are documented here.
 - Two icons (`terminal`, `addProject`) carried a stray `|` between subpaths
   (`Z|M`), which made Chromium log `<path> attribute d: Expected path command`
   and dropped the second part of the glyph; `test/icons.test.mjs` now validates
-  every icon path.
+  every icon path, the inline SVG paths and that every `data-icon` used by the
+  interface exists. The missing `edit` icon (Replace field of the search panel)
+  was added.
 
 ### Changed
 

@@ -783,8 +783,11 @@ sin reconstruir (`@electron/rebuild` solo pasa por `cpu-features`).
 
 Verificado en esta máquina:
 
-- `npm run typecheck` y `npm test` sin `WSL_UTF8` en el entorno: **750
-  pruebas, 749 pasan, 0 fallan, 1 skip (WSL)**.
+- `npm run typecheck` y `npm test` sin `WSL_UTF8` en el entorno: **752
+  pruebas, 751 pasan, 0 fallan, 1 skip (WSL)**.
+- Icono `edit` añadido (faltaba para `data-icon="edit"` del buscador);
+  `test/icons.test.mjs` cruza los `data-icon` de `index.html` y los
+  `Icon('…')` literales contra el set y valida las rutas SVG inline.
 - En vivo con Electron 44 aislado + CDP: la app abre (`Chrome/152`), 0 errores
   ni avisos de consola (los 4 `<path> attribute d` desaparecen con los iconos
   corregidos), Ajustes (Permisos con 53 filas × 2 selectores), Complementos ›
