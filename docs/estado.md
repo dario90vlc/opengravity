@@ -42,7 +42,7 @@ fuentes vayan con su licencia y que el motor esté compilado. Hoy responde:
 
 ```
 OK   dist/ coincide con la compilación de src/ (38 .js)
-OK   el asar lleva los 234 ficheros del código, idénticos byte a byte (más 38 .d.ts ignorados: son tipos)
+OK   el asar lleva los 242 ficheros del código, idénticos byte a byte (más 38 .d.ts ignorados: son tipos)
 OK   el asar incluye LICENSE (MIT)
 OK   desempaquetado correcto: electron/sandbox-run.cs
 OK   desempaquetado correcto: electron/sandbox-win.ps1
