@@ -772,7 +772,33 @@ Pendiente de la Fase 1:
 
 Pendiente de Fase 3: verificar SSH contra un host real (no hay ninguno en esta
 máquina; el flujo sigue siendo el de §7/§9) y WSL en ejecución (bloqueado por
-virtualización desactivada). Fase 4 (Electron 44): condicional según §5
-(«solo si hay necesidad real»); no abordada: exige actualizar la dependencia y
-reempaquetar, con riesgo de romper la LAN de pruebas sin poder medir el
-instalador aquí.
+virtualización desactivada).
+
+## 10. Fase 4 — Electron 44 (2027-01-01)
+
+Adoptada: `package.json` pasa de `electron ^33.2.0` (33.4.11) a **44.13.4**
+(Chromium 152.0.7977.169, misma familia que el Electron 44.9.1 de 2.43.1). No
+hay cambios de código de la app: `@lydell/node-pty` es N-API y sigue cargando
+sin reconstruir (`@electron/rebuild` solo pasa por `cpu-features`).
+
+Verificado en esta máquina:
+
+- `npm run typecheck` y `npm test` sin `WSL_UTF8` en el entorno: **750
+  pruebas, 749 pasan, 0 fallan, 1 skip (WSL)**.
+- En vivo con Electron 44 aislado + CDP: la app abre (`Chrome/152`), 0 errores
+  ni avisos de consola (los 4 `<path> attribute d` desaparecen con los iconos
+  corregidos), Ajustes (Permisos con 53 filas × 2 selectores), Complementos ›
+  Teamwork/Swarm, Aplicación › SSH y Entornos › WSL cargan; **PTY real**:
+  `terminalStartPty` + `Write-Output PTY_OK_44` devuelve la salida por
+  `terminal:data` y `terminalPtyKill` la cierra.
+- `npm run dist`: `Opengravity-Setup-0.4.0.exe` y `Opengravity-0.4.0.exe` con
+  Electron 44.13.4 (sin firma Authenticode, como hasta ahora).
+- `npm run verify:installer`: entrega «14 bien, 2 avisos, 0 problemas»,
+  instalación NSIS silenciosa, arranque con CDP, selector «No Project»,
+  terminal con proceso hijo, cierre sin huérfanos y desinstalación limpia.
+- `Opengravity.exe` desempaquetado: arranca desde `release/win-unpacked` con
+  PTY disponible y sin errores de consola.
+
+No se ha probado: macOS/Linux, firma Authenticode, actualización desde una
+instalación 0.3.1 existente (el feed `latest.yml` va con la release) y la LAN
+de pruebas. WSL real y SSH real siguen sin poder verificarse aquí.

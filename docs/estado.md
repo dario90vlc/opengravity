@@ -1,19 +1,20 @@
 # ¿Está lista para entregar?
 
-**Actualización 2027-01-01 (Antigravity 2.43.1).** Análisis nuevo en
-`docs/analysis/antigravity-2.43.md`. Fase 1 aplicada en parte: cabecera de
-46 px con menú de aplicación compacto, Maximizar panel, entornos y permisos
-locales en el composer, buscador y secciones nuevas en Ajustes (Permisos),
-menú de conversación ampliado y Personalizar barra lateral con agrupación y
-orden reales. Falta de la Fase 1: menú Más acciones, cabecera con controles
-laterales y controles de ventana propios, página completa de atajos,
-Ajustes de Navegador/Entornos y semántica real de los presets Auto/Turbo.
+**Actualización 2027-01-01 (Antigravity 2.43.1, 0.4.0).** Análisis en
+`docs/analysis/antigravity-2.43.md` (§7–§10): Fase 1 (shell y Ajustes), Fase 2
+(herramientas, hooks, MCP Apps, fork de conversación) y Fase 3 (Teamwork
+editable, permisos por ámbito `WORKSPACE` con presets `VETTED`/`AUTO`/`NONE`,
+notebooks con ejecución, Swarm/Battle tras flag, WSL/SSH) aplicadas; **Fase 4**:
+Electron 44.13.4 (Chromium 152). `npm run verify:installer` en verde con los
+artefactos 0.4.0 (ver `docs/release-0.4.0.md`). Pendiente de la Fase 1: menú
+Más acciones, cabecera con controles laterales y controles de ventana propios,
+página completa de atajos y Ajustes de Navegador.
 
 **No al 100 %: es todo lo que se puede demostrar en esta máquina.**
 Todo lo que estaba abierto tiene prueba: acceso a ficheros confinado, paridad
 visual medida contra el original, historial de git limpio, un encargo completo
-ejecutado (tres ficheros, terminal, subagente y revert) y **620 pruebas en verde**
-(2026-11-30).
+ejecutado (tres ficheros, terminal, subagente y revert) y **750 pruebas en
+verde** (2027-01-01; 1 omitida por WSL).
 La firma no se paga: se publica la huella SHA-256 de cada ejecutable.
 
 > **Aviso del 2026-11-30.** La 0.3.0 (20/11) **no guardaba sesiones**: el commit
@@ -46,10 +47,10 @@ OK   el asar incluye LICENSE (MIT)
 OK   desempaquetado correcto: electron/sandbox-run.cs
 OK   desempaquetado correcto: electron/sandbox-win.ps1
 OK   desempaquetado correcto: electron/decrypt-keys.cjs
-OK   release/Opengravity-Setup-0.3.1.exe (96624 KB) es posterior al asar
-AVISO release/Opengravity-Setup-0.3.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
-OK   release/Opengravity-0.3.1.exe (88420 KB) es posterior al asar
-AVISO release/Opengravity-0.3.1.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
+OK   release/Opengravity-Setup-0.4.0.exe (129250 KB) es posterior al asar
+AVISO release/Opengravity-Setup-0.4.0.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
+OK   release/Opengravity-0.4.0.exe (117244 KB) es posterior al asar
+AVISO release/Opengravity-0.4.0.exe: sin firma Authenticode — decisión para una app libre; se publica la huella SHA-256
 OK   7 fuentes con assets/fonts/OFL.txt al lado
 OK   huellas SHA-256 escritas en release/SHA256SUMS.txt (2 ficheros)
 OK   latest.yml coincide con el instalador
@@ -59,9 +60,9 @@ OK   compilado: dist/agent/loop.js
 ```
 
 Con eso el veredicto es **«entregable, con lo avisado a la vista»**: los dos
-ejecutables son la **0.3.1**, generados el 27/11 con el código corregido, y todo
-lo que se puede comprobar con máquina está en verde. Lo único en aviso es la
-firma, que no es código.
+ejecutables son la **0.4.0** (Electron 44.13.4), generados el 2027-01-01 con el
+código actual, y todo lo que se puede comprobar con máquina está en verde. Lo
+único en aviso es la firma, que no es código.
 
 Dos límites que conviene no olvidar: el instalador se probó de extremo a extremo
 **en silencio** (instalación, arranque, desinstalación y reinstalación), pero no
@@ -77,8 +78,9 @@ necesita: `npm run dist`).
 | Cosa | Cómo se comprobó |
 |---|---|
 | Compila | `npm run build`, sin errores |
-| Pruebas | 620 casos, 0 fallos (2026-11-30) |
-| El paquete lleva el código actual | 234 ficheros comparados byte a byte contra el disco (`npm run verify:release`) |
+| Pruebas | 750 casos, 749 pasan, 0 fallan, 1 skip (WSL) (2027-01-01) |
+| Electron 44 | 44.13.4 / Chromium 152; PTY real y Ajustes verificados en vivo (2027-01-01) |
+| El paquete lleva el código actual | 242 ficheros comparados byte a byte contra el disco (`npm run verify:release`) |
 | Actualizador | `electron-updater` con comprobación de versión, progreso y verificación SHA-256 |
 | El cierre mata sus procesos | Un hijo real de 10 minutos murió y se confirmó antes de devolver el control, en 86 ms |
 | El nivel de pensamiento llega al proveedor | Petición `fetch` interceptada: `reasoning_effort` aparece en el cuerpo real |
@@ -88,7 +90,7 @@ necesita: `npm run dist`).
 | No se sirven ficheros fuera de la app | `protocol-path.cjs` + 6 pruebas |
 | Un encargo completo funciona | 3 ficheros, terminal con salida real, subagente y revert (2026-11-19) |
 | El binario empaquetado arranca y funciona | `release/win-unpacked/Opengravity.exe`: árbol de ficheros, Monaco, xterm, KaTeX y ajustes, sin errores (2026-11-19) |
-| Instalador y desinstalador | Instalación silenciosa por usuario, arranque con ventana, desinstalación silenciosa (directorio y registro fuera) y reinstalación de la 0.3.1 (2026-11-27) |
+| Instalador y desinstalador | Instalación silenciosa por usuario, arranque con CDP, terminal, cierre sin huérfanos y desinstalación silenciosa de la 0.4.0 (`npm run verify:installer`, 2027-01-01) |
 | Paridad de shell con 2.36 | Barra de menús, menús de ventana y pastillas de contexto medidas con CDP contra Antigravity 2.36 (2026-11-30); diferencias anotadas en `docs/analysis/antigravity-2.36.md` |
 
 ---

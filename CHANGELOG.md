@@ -2,7 +2,7 @@
 
 All notable changes to Opengravity are documented here.
 
-## [Unreleased]
+## [0.4.0] — 2027-01-01
 
 ### Added
 
@@ -105,6 +105,12 @@ All notable changes to Opengravity are documented here.
 
 - Settings sidebar is 224 px wide, the modal grows to 80vh (max 812.8 px) and
   the window title-bar overlay is 46 px tall, matching 2.43.1.
+- **Electron 44.13.4** (Chromium 152, same platform family as Antigravity
+  2.43.1's Electron 44.9.1) replaces Electron 33. Native modules keep working
+  (`@lydell/node-pty` is N-API and was exercised live: `Write-Output` in a
+  PowerShell PTY), the unpacked app and both executables build, and
+  `npm run verify:installer` installs, launches, runs a terminal command and
+  uninstalls cleanly.
 
 ## [0.3.1] — 2026-11-30
 
