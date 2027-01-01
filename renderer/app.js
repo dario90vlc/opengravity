@@ -8415,6 +8415,47 @@ async function boot() {
       toggleTerminal();
       return;
     }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'j') {
+      event.preventDefault();
+      toggleTerminal();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'b') {
+      event.preventDefault();
+      toggleSidebar();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'b') {
+      event.preventDefault();
+      toggleEditorPane();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key === ',') {
+      event.preventDefault();
+      if (event.altKey) {
+        window.SettingsUI.open('general');
+        setTimeout(() => document.getElementById('settings-search-input')?.focus(), 60);
+      } else if (window.SettingsUI.isOpen()) {
+        window.SettingsUI.close();
+      } else {
+        window.SettingsUI.open();
+      }
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key === '/') {
+      event.preventDefault();
+      toggleModelPopover();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key === ';') {
+      event.preventDefault();
+      const boton = document.getElementById('btn-project-selector-inline');
+      if (boton) {
+        cerrarMenuComposer();
+        abrirProjectSelector(boton);
+      }
+      return;
+    }
     if (event.key !== 'Escape') return;
     hideModelPopover();
     closeContextMenu();

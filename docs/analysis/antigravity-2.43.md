@@ -529,6 +529,11 @@ Aplicado y medido en vivo con CDP (Opengravity 0.3.1 + cambios, ventana
 - **Personalizar barra lateral** (`btn-display-options`): Agrupar por
   Proyecto/Ninguno y Ordenar por Última actualización/Más antiguas primero;
   persiste en `sidebarGroupBy` / `sidebarSort` y re-renderiza la lista.
+- **Atajos reales de 2.43.1**: `Ctrl+B` (barra lateral), `Ctrl+Shift+B` (panel
+  lateral), `Ctrl+J`/`Ctrl+\`` (terminal), `Ctrl+,` (ajustes),
+  `Ctrl+Alt+,` (buscar en Ajustes), `Ctrl+/` (selector de modelos) y `Ctrl+;`
+  (selector de proyectos); la página «Combinaciones de teclas» lista los
+  atajos por secciones (Navegación / Conversación).
 
 Sin medir en vivo (requieren más datos o backend): variante de saludo A/B,
 modelo Helium, etiqueta de cuenta, Voz, Uso/planes, Marketplace/Complementos,
@@ -542,8 +547,9 @@ Pendiente de la Fase 1:
 - Mover a la cabecera el conmutador de barra lateral, atrás/adelante y buscador
   (2.43 los tiene en la cabecera del panel, no en la barra lateral), y controles
   de ventana propios.
-- Página de **Combinaciones de teclas** con la lista completa de 2.43
-  (`Ctrl+K`, `Ctrl+P`, `Ctrl+T/W`, `Ctrl+,`, `Ctrl+B`……).
+- Página de **Combinaciones de teclas**: lista ya los atajos implementados;
+  faltan los de pestañas/foco/selección de 2.43 (`Ctrl+T/W`, `Ctrl+L`,
+  `Ctrl+F`, `Ctrl+D` cancelar, `Ctrl+E` pregunta paralela, `Alt+↑/↓`…).
 - Ajustes → **Navegador** con «Abrir enlaces en / Ubicación de descargas /
   Datos de navegación / Reglas de actuación» y **Entornos** con Control remoto /
   Secretos de red / Variables de entorno / WSL.

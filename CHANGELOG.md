@@ -18,6 +18,10 @@ All notable changes to Opengravity are documented here.
 - Conversation menu gains Open, Rename, Copy name, Copy conversation ID,
   Export as Markdown and Delete; **Customize sidebar** now groups by project or
   none and sorts by last update or oldest first.
+- Keyboard shortcuts aligned with 2.43.1 where they do real work: `Ctrl+B`
+  (sidebar), `Ctrl+Shift+B` (side panel), `Ctrl+J` (terminal), `Ctrl+,`
+  (settings), `Ctrl+Alt+,` (settings search), `Ctrl+/` (model selector) and
+  `Ctrl+;` (project selector); the Shortcuts page lists them by section.
 
 ### Changed
 

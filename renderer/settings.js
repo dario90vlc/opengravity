@@ -1847,26 +1847,43 @@
   }
 
   function renderShortcuts() {
-    const rows = [
-      ['Enviar mensaje', ['Ctrl', 'Enter']],
-      ['Nueva línea', ['Shift', 'Enter']],
-      ['Cerrar ajustes', ['Esc']],
-      ['Nueva conversación', ['Ctrl', 'N']],
-      ['Cambiar de modelo', ['Ctrl', 'M']],
-    ];
+    // 2.43.1: secciones Navegación y Conversación; solo atajos que existen.
+    const atajo = (label, combos) => {
+      const frag = document.createDocumentFragment();
+      combos.forEach((keys, i) => {
+        if (i > 0) frag.append(document.createTextNode(' · '));
+        keys.forEach((key, j) => {
+          if (j > 0) frag.append(document.createTextNode(' + '));
+          frag.append(el('span', 'kbd', key));
+        });
+      });
+      return makeRow({ label, desc: null, control: frag });
+    };
 
     return [
       makeSection({
+        title: 'Navigation',
+        desc: null,
+        rows: [
+          atajo('Open command palette', [['Ctrl', 'Shift', 'P']]),
+          atajo('New conversation', [['Ctrl', 'N']]),
+          atajo('Open settings', [['Ctrl', ',']]),
+          atajo('Search in settings', [['Ctrl', 'Alt', ',']]),
+          atajo('Toggle sidebar', [['Ctrl', 'B']]),
+          atajo('Toggle side panel', [['Ctrl', 'Shift', 'B']]),
+          atajo('Toggle terminal', [['Ctrl', 'J'], ['Ctrl', '`']]),
+        ],
+      }),
+      makeSection({
         title: 'Conversation',
-        desc: 'Atajos del cuadro de entrada.',
-        rows: rows.map(([label, keys]) => {
-          const frag = document.createDocumentFragment();
-          keys.forEach((key, index) => {
-            if (index > 0) frag.append(document.createTextNode(' + '));
-            frag.append(el('span', 'kbd', key));
-          });
-          return makeRow({ label, desc: null, control: frag });
-        }),
+        desc: null,
+        rows: [
+          atajo('Send message', [['Ctrl', 'Enter']]),
+          atajo('New line', [['Shift', 'Enter']]),
+          atajo('Toggle model selector', [['Ctrl', 'M'], ['Ctrl', '/']]),
+          atajo('Toggle project selector', [['Ctrl', ';']]),
+          atajo('Toggle environment menu', [['Ctrl', '.']]),
+        ],
       }),
     ];
   }
