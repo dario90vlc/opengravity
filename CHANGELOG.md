@@ -44,8 +44,11 @@ All notable changes to Opengravity are documented here.
 - Agent tools `skill_search` (ranked search over project skills) and
   `task_boundary` (phase change notice).
 - Lifecycle hooks: `PreToolUse` (can block), `PostToolUse` (adds notes) and
-  `Stop` (notice at end of turn), read from `.opengravity/hooks.json` or
-  `.claude/settings.json` in Claude Code format.
+  `Stop` (notice at end of turn; a blocking Stop chains one more turn), read
+  from `.opengravity/hooks.json` or `.claude/settings.json` in Claude Code
+  format, both per project and per user (`~/.claude`, `~/.opengravity`).
+- Agent tool `workspace_api`: `info`, `changed_files` and `outline` for the
+  active workspace.
 
 ### Changed
 

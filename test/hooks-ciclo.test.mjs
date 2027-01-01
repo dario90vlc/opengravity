@@ -105,7 +105,9 @@ describe('hooks de ciclo de vida', () => {
   test('sin ficheros de hooks no ejecuta nada', () => {
     const t = temporal('og-hooks');
     try {
-      const r = ejecutarEvento('PreToolUse', { tool_name: 'run_command' }, t.dir);
+      const r = ejecutarEvento('PreToolUse', { tool_name: 'run_command' }, t.dir, {
+        config: { PreToolUse: [], PostToolUse: [], Stop: [] },
+      });
       assert.equal(r.ejecutados, 0);
       assert.equal(r.bloqueado, false);
     } finally {

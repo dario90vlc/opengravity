@@ -20,6 +20,7 @@
  */
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -56,7 +57,11 @@ function leerHooks(cwd) {
   for (const ev of EVENTOS) resultado[ev] = [];
   if (!cwd) return resultado;
 
+  const casa = os.homedir();
   const ficheros = [
+    // Usuario ( globales), como Claude Code; luego las del proyecto.
+    path.join(casa, '.claude', 'settings.json'),
+    path.join(casa, '.opengravity', 'hooks.json'),
     path.join(cwd, '.opengravity', 'hooks.json'),
     path.join(cwd, '.claude', 'settings.json'),
   ];

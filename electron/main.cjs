@@ -92,6 +92,7 @@ const { correrEnParalelo } = require('./subagent-merge.cjs');
 const { resetSessionState } = require('./session-state.cjs');
 const { CicloDePlan, PROMPT_PLANNER, PROMPT_EXECUTOR, HERRAMIENTAS_DE_LECTURA } = require('./plan-mode.cjs');
 const { descubrirSkills, bloqueDeSkills, makeSkillTool, makeSkillSearchTool } = require('./skills.cjs');
+const { makeWorkspaceApiTool } = require('./workspace-api.cjs');
 const { descubrirReglas, bloqueDeReglas, RULES_BUDGET_TOKENS } = require('./rules.cjs');
 const { resolverRutaApp } = require('./protocol-path.cjs');
 const { compilarCron, siguienteEjecucion, describirCron } = require('./cron.cjs');
@@ -4236,6 +4237,7 @@ ipcMain.handle('tools:list', async () => {
     makeMemoryTool(getMemoria(), () => state.cwd),
     makeSkillTool(() => descubrirSkills(state.cwd)),
     makeSkillSearchTool(() => descubrirSkills(state.cwd)),
+    makeWorkspaceApiTool(() => state.cwd),
     makeRunWorkflowTool(() => state.cwd, (a, c) => makeRunCommandTool(() => state.cwd, () => state.prefs).execute(a, c)),
     makeRunExtensionCodeTool(() => state.cwd, (a, c) => makeRunCommandTool(() => state.cwd, () => state.prefs).execute(a, c)),
     ...makeBrowserTools(() => state.prefs, (message, detail) =>
@@ -5289,7 +5291,7 @@ ipcMain.handle('chat:side', async (_event, payload) => {
 });
 
 /** Envía un turno al agente y transmite los eventos por `chat:event`. */
-ipcMain.handle('chat:send', async (event, payload) => {
+const manejarChatSend = async (event, payload) => {
   /*
    * Con un plan pendiente, escribir en el composer es la forma de pedir
    * cambios: su artefacto solo ofrece «Proceed». El mensaje se usa como motivo
@@ -5314,6 +5316,7 @@ ipcMain.handle('chat:send', async (event, payload) => {
    * proveedor, cuando `state.busy` todavía valía false.
    */
   state.busy = true;
+  let stopHookMotivo = null;
   tareasAgenteDelTurno = new Set();
   const controller = new AbortController();
   currentAbort = controller;
@@ -5543,6 +5546,7 @@ ipcMain.handle('chat:send', async (event, payload) => {
     makeMemoryTool(getMemoria(), () => state.cwd),
     makeSkillTool(() => descubrirSkills(state.cwd)),
     makeSkillSearchTool(() => descubrirSkills(state.cwd)),
+    makeWorkspaceApiTool(() => state.cwd),
     makeRunWorkflowTool(() => state.cwd, (a, c) => makeRunCommandTool(() => state.cwd, () => state.prefs).execute(a, c)),
     makeRunExtensionCodeTool(() => state.cwd, (a, c) => makeRunCommandTool(() => state.cwd, () => state.prefs).execute(a, c)),
     ...makeBrowserTools(() => state.prefs, (message, detail) =>
@@ -7555,6 +7559,9 @@ ipcMain.handle('chat:send', async (event, payload) => {
       );
       const mensaje = parada.bloqueado ? parada.motivo : parada.avisos.join(' ');
       if (mensaje) send({ type: 'hook_stop', message: mensaje });
+      if (parada.bloqueado && parada.motivo && !payload?.__stopHookContinuation) {
+        stopHookMotivo = parada.motivo;
+      }
     } catch {
       // un hook roto no rompe el turno
     }
@@ -7608,6 +7615,18 @@ ipcMain.handle('chat:send', async (event, payload) => {
       } catch {
         // las notificaciones son best-effort
       }
+    }
+    // Hook STOP bloqueante: encadena un segundo turno con el motivo (solo una vez).
+    if (stopHookMotivo && !payload?.__stopHookContinuation) {
+      const motivo = stopHookMotivo;
+      setTimeout(() => {
+        if (!event.sender.isDestroyed()) {
+          void manejarChatSend(event, {
+            text: `Un hook Stop ha pedido continuar: ${motivo}. Revisa lo pendiente y continúa.`,
+            __stopHookContinuation: true,
+          });
+        }
+      }, 300);
     }
     return { ok: true, sessionId: state.sessionId };
   } catch (error) {
@@ -7665,7 +7684,9 @@ ipcMain.handle('chat:send', async (event, payload) => {
       }
     }
   }
-});
+};
+
+ipcMain.handle('chat:send', manejarChatSend);
 
 // ---------------------------------------------------------------------------
 // Ciclo de vida

@@ -639,7 +639,18 @@ Pendiente de la Fase 1:
   el payload, `OG_HOOK_EVENT` / `OG_HOOK_TOOL` en el entorno. Pruebas:
   `test/hooks-ciclo.test.mjs` (6) y `test/herramientas-fase2.test.mjs` (5).
 
-Pendiente de Fase 2: `workspace_api`, MCP Apps, webview_browser y URL
-artifacts/generative UI. La importación de hooks de Claude cubre el formato de
-comandos de proyecto; faltan los hooks de usuario globales (`~/.claude`) y que
-Stop pueda forzar otro turno.
+- **Hooks globales**: `leerHooks` lee también `~/.claude/settings.json` y
+  `~/.opengravity/hooks.json` (antes de los del proyecto, que se suman).
+- **Stop bloqueante encadena otro turno**: el handler `chat:send` pasó a
+  `manejarChatSend`; si un hook Stop devuelve bloqueo, tras 300 ms se lanza un
+  segundo turno con el motivo (`__stopHookContinuation: true`, una sola vez).
+- **`workspace_api`** (`electron/workspace-api.cjs`): `info` (ruta, rama git,
+  nº de cambios), `changed_files` (git status --porcelain) y `outline`
+  (declaraciones de nivel superior en TS/JS/Python/C-family/Ruby por
+  heurística; rechaza rutas fuera del workspace). Registrado en los dos
+  catálogos; pruebas en `test/workspace-api.test.mjs` (3).
+
+Pendiente de Fase 2: MCP Apps (vistas/forms MCP en el chat) y URL
+artifacts/generative UI. `webview_browser` equivale aquí a las herramientas
+`browser_*` existentes sobre el navegador integrado (`<webview>`), no se añade
+una segunda capa.
