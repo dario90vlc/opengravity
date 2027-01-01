@@ -49,6 +49,8 @@ All notable changes to Opengravity are documented here.
   format, both per project and per user (`~/.claude`, `~/.opengravity`).
 - Agent tool `workspace_api`: `info`, `changed_files` and `outline` for the
   active workspace.
+- Agent tool `render_ui`: renders agent-authored HTML as an isolated card
+  (sandboxed iframe, max 50 KB) in the conversation.
 
 ### Changed
 

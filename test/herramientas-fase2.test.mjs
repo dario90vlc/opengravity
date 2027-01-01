@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { modulo } from './helpers.mjs';
 
 const { makeSkillSearchTool } = modulo('skills');
-const { makeTaskBoundaryTool } = modulo('tools-extra');
+const { makeTaskBoundaryTool, makeRenderUiTool } = modulo('tools-extra');
 
 const skills = [
   { name: 'deploy-web', description: 'Despliega la web en Cloudflare', cuerpo: 'wrangler deploy', relative: '.agents/skills/deploy-web' },
@@ -49,5 +49,23 @@ describe('task_boundary', () => {
     const tool = makeTaskBoundaryTool(() => {});
     const r = await tool.execute({});
     assert.equal(r.isError, true);
+  });
+});
+
+describe('render_ui', () => {
+  test('emite la tarjeta y acusa el tamaño', async () => {
+    let visto = null;
+    const tool = makeRenderUiTool((a) => {
+      visto = a;
+    });
+    const r = await tool.execute({ title: 'Informe', html: '<p>hola</p>' });
+    assert.deepEqual(visto, { title: 'Informe', html: '<p>hola</p>' });
+    assert.match(r.content, /Tarjeta «Informe» mostrada/);
+  });
+
+  test('rechaza sin título, sin html o por encima de 50 KB', async () => {
+    const tool = makeRenderUiTool(() => {});
+    assert.equal((await tool.execute({ title: '', html: 'x' })).isError, true);
+    assert.equal((await tool.execute({ title: 'T', html: 'x'.repeat(51 * 1024) })).isError, true);
   });
 });

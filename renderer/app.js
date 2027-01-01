@@ -4201,6 +4201,24 @@ function handleChatEvent(event) {
       break;
     }
 
+    // 2.43.1: UI generativa: tarjeta con HTML del agente aislada en un iframe sandbox.
+    case 'ui_artifact': {
+      const tarjeta = document.createElement('div');
+      tarjeta.className = 'ui-artifact';
+      const cabecera = document.createElement('div');
+      cabecera.className = 'ui-artifact__title';
+      cabecera.textContent = event.title ?? 'Artifact';
+      const marco = document.createElement('iframe');
+      marco.className = 'ui-artifact__frame';
+      marco.setAttribute('sandbox', 'allow-scripts');
+      marco.setAttribute('title', event.title ?? 'Artifact');
+      marco.srcdoc = String(event.html ?? '');
+      tarjeta.append(cabecera, marco);
+      els.threadInner.append(tarjeta);
+      els.thread.scrollTop = els.thread.scrollHeight;
+      break;
+    }
+
     case 'hook_stop': {
       addNotice(`Hook Stop: ${event.message}`, 'info');
       break;

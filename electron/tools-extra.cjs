@@ -2121,6 +2121,41 @@ function makeTaskBoundaryTool(onChange) {
   };
 }
 
+/** Herramienta 2.43.1: UI generativa — pinta HTML en una tarjeta aislada del hilo. */
+function makeRenderUiTool(onChange) {
+  return {
+    name: 'render_ui',
+    description:
+      'Muestra una tarjeta con HTML propio (tabla, diagrama, formulario, informe) en la ' +
+      'conversación. El HTML se aísla en un iframe sandbox sin acceso a la app. ' +
+      'Úsala para resultados que se leen mejor visualmente que en texto.',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Título de la tarjeta.' },
+        html: { type: 'string', description: 'Fragmento HTML completo (máx. 50 KB).' },
+      },
+      required: ['title', 'html'],
+    },
+    async execute(args, ctx) {
+      const titulo = String(args?.title ?? '').slice(0, 120).trim();
+      const html = String(args?.html ?? '');
+      if (!titulo || !html.trim()) {
+        return { content: 'Faltan title u html.', isError: true };
+      }
+      if (html.length > 50 * 1024) {
+        return { content: 'El HTML supera los 50 KB permitidos.', isError: true };
+      }
+      try {
+        onChange?.({ title: titulo, html }, ctx);
+      } catch {
+        // sin ventana: basta el acuse
+      }
+      return { content: `Tarjeta «${titulo}» mostrada (${html.length} caracteres).` };
+    },
+  };
+}
+
 /** Herramienta 2.43.1: lista de tareas del turno (checklist visible en la conversación). */
 function makeUpdateStepsTool(onChange) {
   return {
@@ -2759,6 +2794,7 @@ module.exports = {
   makeUpdateStepsTool,
   makeUpdateFocusTool,
   makeTaskBoundaryTool,
+  makeRenderUiTool,
   makeCommandStatusTool,
   makeManageTaskTool,
   makeSearchWebTool,

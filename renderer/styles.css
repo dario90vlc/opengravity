@@ -8454,6 +8454,30 @@ body.aux--browser {
 }
 
 /* Host de la tarjeta de decisión: anclado sobre el composer. */
+.ui-artifact {
+  margin: 8px auto;
+  width: min(760px, calc(100% - 32px));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: var(--card);
+}
+
+.ui-artifact__title {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--border);
+}
+
+.ui-artifact__frame {
+  display: block;
+  width: 100%;
+  height: 320px;
+  border: 0;
+  background: #ffffff;
+}
+
 .task-steps {
   margin: 0 auto 8px;
   width: min(760px, calc(100% - 32px));

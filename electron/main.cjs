@@ -55,6 +55,7 @@ const {
   makeUpdateStepsTool,
   makeUpdateFocusTool,
   makeTaskBoundaryTool,
+  makeRenderUiTool,
   makeCommandStatusTool,
   makeManageTaskTool,
   makeSearchWebTool,
@@ -4230,6 +4231,9 @@ ipcMain.handle('tools:list', async () => {
     makeTaskBoundaryTool((boundary, ctx) =>
       mainWindow?.webContents.send('chat:event', { type: 'task_boundary', boundary, sessionId: ctx?.sessionId }),
     ),
+    makeRenderUiTool((artifact, ctx) =>
+      mainWindow?.webContents.send('chat:event', { type: 'ui_artifact', ...artifact, sessionId: ctx?.sessionId }),
+    ),
     makeCommandStatusTool(),
     makeManageTaskTool(),
     makeSearchWebTool(() => state.prefs),
@@ -5538,6 +5542,9 @@ const manejarChatSend = async (event, payload) => {
     ),
     makeTaskBoundaryTool((boundary, ctx) =>
       mainWindow?.webContents.send('chat:event', { type: 'task_boundary', boundary, sessionId: ctx?.sessionId }),
+    ),
+    makeRenderUiTool((artifact, ctx) =>
+      mainWindow?.webContents.send('chat:event', { type: 'ui_artifact', ...artifact, sessionId: ctx?.sessionId }),
     ),
     makeCommandStatusTool(),
     makeManageTaskTool(),

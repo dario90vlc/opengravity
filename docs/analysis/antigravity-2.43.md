@@ -650,7 +650,13 @@ Pendiente de la Fase 1:
   heurística; rechaza rutas fuera del workspace). Registrado en los dos
   catálogos; pruebas en `test/workspace-api.test.mjs` (3).
 
-Pendiente de Fase 2: MCP Apps (vistas/forms MCP en el chat) y URL
-artifacts/generative UI. `webview_browser` equivale aquí a las herramientas
-`browser_*` existentes sobre el navegador integrado (`<webview>`), no se añade
-una segunda capa.
+- **URL artifacts / generative UI** (parcial): herramienta `render_ui`
+  (`title`, `html` ≤ 50 KB) que emite `chat:event` `ui_artifact`; el renderer
+  añade una tarjeta `.ui-artifact` al hilo con iframe `sandbox="allow-scripts"`
+  (sin same-origin) y `srcdoc`. Medido con CDP: tarjeta 760×355, título, sandbox
+  y srcdoc correctos. Pruebas en `test/herramientas-fase2.test.mjs` (+2).
+
+Pendiente de Fase 2: MCP Apps (vistas/forms MCP en el chat) y artifacts por URL
+(abrir una URL remota como artifact; hoy `render_ui` es HTML del agente).
+`webview_browser` equivale aquí a las herramientas `browser_*` existentes sobre
+el navegador integrado (`<webview>`), no se añade una segunda capa.
