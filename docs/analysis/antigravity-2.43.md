@@ -1,0 +1,491 @@
+# Antigravity 2.43.1: qué ha cambiado y qué es viable llevar a Opengravity
+
+**Fecha:** 2027-01-01 · **Objetivo:** Antigravity 2.43.1 instalado en
+`%LOCALAPPDATA%\Programs\antigravity` · **Baseline:** 2.36.0
+(`docs/analysis/antigravity-2.36.md`, 2026-11-30). El log del actualizador
+registra el salto 2.36 → 2.38 → 2.39 → 2.42 → 2.43.1; el asar 2.36 extraído en
+`%TEMP%\agy-236` ya no existe.
+
+**Método:** extracción de `app.asar` (8,3 MB, 212 módulos en `dist/`), escaneo
+estático del `language_server.exe` (256 MB: regex sobre literales ASCII/UTF-16,
+JSON de feature flags, rutas de fuente y descriptores), y observación en vivo de
+la UI con CDP en el puerto 9223 (ventana real, UI en español, tema Nord,
+viewport 1920×1016). Todo lo que sigue distingue **observado** (literal en el
+binario/asar o media en el DOM) de **inferido**. No se ejecutó ningún turno del
+agente ni se cambió ningún ajuste de Antigravity.
+
+Límite del baseline: el documento 2.36 no publica el inventario completo de sus
+168 claves de flags ni la lista completa de herramientas. «No listado en el
+baseline» significa diferencia frente a lo documentado, no necesariamente
+introducido en 2.43.
+
+---
+
+## Resumen en una página
+
+En un mes Antigravity ha pasado de 2.36 a 2.43.1. El motor mantiene lo
+documentado y añade, sobre todo, **planificación en dos modelos** (`enter_plan_mode`,
+revisión de plan), **sandbox nativo de Windows** (`exebox`, Job Objects/PSEC/ACL)
+para workflows, **computer use y viewer también en Windows/Hub** (flags oscuros,
+helpers `agy-desktop-helper.exe` / `agy-desktop-rtc.exe`), **navegador webview**
+con herramientas de red, **agentes remotos / host bridge**, más agentes
+integrados de Teamwork/Swarm, **tareas programadas v2**, generación de
+audio/video y un catálogo de flags de UI crecido (forks, navegador de
+conversaciones, split view, búsqueda en ajustes, temas).
+
+En la capa Electron, el shell gana **multi-ventana** (`New Window`,
+`Ctrl+Shift+N`), **importador de cookies de Chrome**, vistas para **MCP Apps**
+(iframe aislado por origen), **remote SSH** y un asistente de instalación de
+«Antigravity IDE». El host de escritorio (preview por MessagePort + WebCodecs en
+Windows) y el `scriptJail` del renderer existen pero están detrás de flags
+apagados/oscuros en Windows.
+
+La UI cambia de forma visible: cabecera de **46 px** con menú de aplicación
+compacto (submenús Archivo/Zoom), la pastilla de rama pasa a ser **Entorno**
+(«Copia local» / «Nuevo árbol de trabajo»), el selector de ubicación añade
+**Remoto**, el menú de permisos se llama **Permisos locales** (Solicitar
+revisión / Automático / Turbo «De los ajustes»), el de modelo estrena
+**Gemini Helium** y bloqueos por plan (excluidos), los Ajustes se rediseñan con
+buscador y secciones nuevas (**Aspecto** con editor de tema, **Navegador**,
+**Entornos** con WSL y secretos de red, **Permisos** con ámbitos local/remoto,
+**Uso**), y el kebab de conversación añade **Bifurcar / Dividir / Archivar**.
+
+Para Opengravity, lo adoptable ya (coste bajo, sin backend) es: paridad de shell
+y ajustes 2.43, hooks de ciclo de vida extendidos + importación de hooks de
+Claude, herramientas de red del navegador, plan en dos fases, más herramientas
+de estado/plan (`schedule`, `enter_plan_mode`, `update_focus`, `update_steps`…),
+MCP Apps (iframe sandbox), `utils` de conversación (bifurcar/dividir/archivar) y
+copiar el patrón `exebox` para el sandbox de workflows. Queda para después:
+Teamwork/Swarm nuevos, roles de modelo, scopes `WORKSPACE`, WSL/SSH remoto y
+computer use Windows. **No copiar**: hub/cuentas/planes/marketplace/auth de
+plugins, generación de medios dependiente de la nube, voice mode, sidecars
+gateway, remote control/desktop host.
+
+---
+
+## 1. Capa Electron (`app.asar`)
+
+- Versión 2.43.1; **Electron 44.9.1** y Chromium 152 (ya documentado en 2.36).
+  Dependencias: las mismas del baseline más `js-yaml ^4.3.2`.
+- `dist/`: 212 módulos. Además de los módulos del baseline (`browserStream/*`,
+  `authBootstrap.js`, `customWindowControls.js`, `computer/*`, `updater.js`…),
+  aparecen estos grupos:
+
+| Grupo | Módulos observados | Qué es |
+|---|---|---|
+| **computerActuator/** | `computerActuatorHandler`, `computerOps`, `intentFacade/Mediator/Policy`, `scriptMediator`, `scriptJailRunner`, `axDiff`, `parkedOps`, `appAdmission`, `occludedFreezePolicy`, `driver/backgroundDriver`, `fakeComputerDriver` | Actuador de computer use con intérprete de intenciones, jail de scripts y política de primer plano |
+| **desktopHost/** | `host`, `previewManager`, `rtcSender`, `takeovers`, `pairing`, `appLock`, `finalScreenshots`, `frames`, `protocol` | Host de escritorio remoto (vista previa, streaming WebRTC/MessagePort, emparejamiento) |
+| **remote/** | `remoteManager`, `sshConnection/Bridge/Args/Askpass`, `remoteSidecars`, `signInCallback`, `serverArtifacts`, `windowBackends` | Conexión a hosts por **SSH**, gestor remoto, ventanas remotas |
+| **guest*/wcv*/webview*** | `guestAgentControl`, `guestDialogController`, `guestNetworkController/Sanitizer`, `guestPermissionPolicy`, `guestFileChooserController`, `guestWebMcpController`, `wcvBrowserRegistry`, `wcvZOrderController`, `wcvIpcHandlers`, `webviewDownloadRouting`, `webviewPopupSecurity`, `webviewUploadValidation` | Navegador WebContentsView con endurecimiento (permisos, descargas, diálogos, WebMCP) |
+| **chromeCookie*** | `chromeCookieImporter`, `chromeCookieSqlite`, `chromeCookieDecrypt`, `chromeCookieCdp`, `chromeProfileGate`, `chromePaths` | **Importar cookies de Chrome** (perfiles, descifrado, CDP) para el navegador integrado |
+| **ideInstall/** | `wizard`, `wizardHtml`, `service`, `constants` | Asistente que descarga e instala **Antigravity IDE** (`Antigravity IDE.exe`) |
+| **mcpAppViews.js + mcpAppViewPreload.js** | vistas `agy-mcp-app` sobre `persist:agy-mcp-app-…` | **MCP Apps**: UI de servidores MCP en vistas aisladas (prefijo de partición = hash de la URL) |
+| **scriptJail*.js** | `scriptJail`, `scriptJailLockdown`, `scriptJailPreload` | Jaula para scripts del renderer (el hash `scriptJail` se usa desde `ipcHandlers.js`) |
+| **wsl.js + menu.js** | `wslConnectMenuTemplate`, `wslReopenLocallyTemplate` | Conectar la app a una distro WSL y «Reopen Locally» |
+| **servicios sueltos** | `hostBridgeServer`, `hubWindows`, `hubZoom`, `tray`, `deviceChooser`, `qrEncoder`, `services/settingsService`, `mendelFlagSync`, `cablev2`, `vendor/actuator/*` | Puente host (actuator), ventanas hub, zoom, bandeja, selector de dispositivo, QR, ajustes nativos, sincronización de flags |
+
+- **`menu.js`**: añade `New Window` (`CmdOrCtrl+Shift+N`) al menú File, `Docs` en
+  Help y los ítems de WSL. **`keybindings.js`**: `Ctrl+Shift+N` nueva ventana,
+  `Ctrl+Q` salir, recarga de desarrollo.
+- **`services/settingsService.js`**: ajustes nativos nuevos `runInBackground`
+  (por defecto solo macOS), `keepComputerAwake` y `autoCheckForUpdates`
+  (true). En Ajustes de la UI aparecen como «Mantener en la barra de menús»,
+  «Evitar la suspensión» y «Búsqueda automática de actualizaciones».
+- **Computer use Windows**: `computer/index.js` tiene `windowsHostAdapter`
+  (helper `agy-desktop-helper.exe`, preview local por MessagePort + WebCodecs sin
+  abrir firewall; vista remota, `scriptPath`, políticas de app y `bgPermissive`
+  siguen siendo solo macOS; `scriptJail` oscuro hasta que un flag L1 active
+  `supportsScript`). En `resources/bin` están `agy-desktop-helper.exe` (3,2 MB)
+  y `agy-desktop-rtc.exe` (15,3 MB).
+- **Updater**: comprobación de actualizaciones automática y menú «Check for
+  Updates» (mismo patrón que 2.36).
+- **IPC**: se añaden canales `ssh:*` (`connect`, `list-hosts`, `get-state`,
+  `open-local-window`, `stop-server`, `choose-config-file`, `forget-recent-host`),
+  `wizard:complete`, `window:set-title-bar-overlay`, `storage:get-items-sync`,
+  `mic:*`, `notification:*`, `shell:open-external`, etc.
+
+---
+
+## 2. Motor (`language_server.exe`, 256 MB)
+
+### 2.1 Feature flags
+
+- **Observado:** un JSON literal de configuración en el offset `0xcafdc5e` con
+  **183 claves** (121 `enable-*` + 62 de configuración). El baseline documenta
+  168 →
+- 11 de las 13 claves del baseline están en el JSON principal; las otras dos
+  (`enable-teamwork-subagent`, `enable-conversation-scoped-permissions`) siguen
+  presentes como literales fuera de él. Fuera del bloque también aparecen
+  `enable-owl-slash-command`, `enable-url-artifacts`,
+  `enable-run-workflow-sandbox`, `enable-subagent-fork`,
+  `enable-browser-subagent-webmcp`, `enable-agy-cli/hub-cua-windows/macos`,
+  `enable-auto-permission-preset`, `enable-google-verification-protocol`.
+- Claves de configuración destacadas: `scheduled-tasks-v2 = true`,
+  `consolidate-permission-presets = true`, `auto-mode-permission-preset = "auto"`,
+  `enroll-new-users-in-auto-mode = true`, `generic-system-prompt = true`,
+  `deprecate-workflows = true`, `sidecar-gateway = true`,
+  `computer-subagent-default-model = "inherit"`, `orchestrator-model-roles`.
+- En conjunto hay ~110 `enable-*` no listadas en el baseline 2.36; destacan por
+  área: permisos (`enable-permissions-selector`), plugins
+  (`enable-plugin-auth`, `enable-plugin-context-providers`,
+  `enable-agent-plugins-spec`, `enable-mcp-plugin-auth`), navegador
+  (`enable-hub-builtin-browser`, `enable-browser-subagent-v2/-webview/-webmcp`,
+  `enable-browser-element-picker`, `enable-browser-site-data-controls`),
+  conversación (`enable-conversation-forking`, `-navigator`,
+  `enable-split-view`, `enable-conversation-search-v2`,
+  `enable-move-conversation-to-project`, `enable-resume-conversations-from-restart`),
+  UI ( `enable-sidebar-redesign`, `enable-settings-search`, `enable-pdf-viewer`,
+  `enable-notebook-rendering`, `enable-new-themes`, `enable-custom-window-controls`,
+  `enable-aux-pane-redesign`, `enable-keybinding-customization`,
+  `enable-notifications-settings`, `enable-holiday-frost`), planificación
+  (`enable-orchestrator-model-selection`), swarm (`enable-swarm-graph-tab`,
+  `-monitor`, `-overview`), remoto (`enable-remote-conversation-{live-browser,
+  sidecars,terminal}`, `enable-remote-agent-model-fallback`,
+  `enable-ssh-remote`), CUA (`enable-agy-*-cua-windows`), y seguridad
+  (`enable-scoped-csrf-tokens`, `enable-authenticated-ui-bootstrap`,
+  `enable-vscode-injection-removal`).
+
+### 2.2 Herramientas
+
+35 convertidores `New*ToolConverter` observados en
+`third_party/jetski/cortex/tools/*_tool_converter.go`. Siguen todas las del
+baseline. No listadas en el baseline 2.36:
+
+`enter_plan_mode` (y `contrib:enter_plan_mode`), `webview_browser`,
+`browser_get_network_request`, `browser_list_network_requests`, `schedule`,
+`send_command_input`, `notebook_execution` / `read_notebook` /
+`execute_notebook`, `generate_audio`, `generate_music`, `generate_speech`,
+`generate_video`, `knowledge_base_search`, `read_knowledge_base_item`,
+`cluster_query`, `inspect_cluster`, `search_marketplace`,
+`list_plugin_accounts`, `wait_5_seconds`, `ask_question`,
+`replace_file_content` / `multi_replace_file_content` (nombres alternativos),
+`call_mcp_tool`, `mcp_app_tool`.
+
+Cambios de contrato observados: `ask_permission` rechaza comandos peligrosos
+(«use run_command directly instead»); `run_workflow` tiene sandbox de Python
+(`runworkflow/sandbox*.go`, `probeSandboxedPython`); `browser_subagent` v2 con
+webview y webmcp; `notebook_edit` ampliado a ejecución.
+
+### 2.3 Hooks
+
+Los 10 `LIFECYCLE_HOOK_*` del baseline siguen igual. Se añaden tipos de hook
+**`STOP`, `PRE_INVOCATION`, `POST_INVOCATION`** (`HOOK_TYPE_*`), con argumentos
+`PreInvocationHookArgs`, `PostInvocationHookArgs`, `StopHookArgs`,
+`SessionStartHookArgs`; importador de hooks de Claude
+(`convertClaudeHooks`, `PreToolUse`/`PostToolUse`/`UserPromptSubmit`/
+`SessionStart`), `enable-hook-status` y estados `HOOK_STATE_ENABLED/DISABLED`.
+
+### 2.4 Permisos, roles y proveedores
+
+- Scope nuevo **`PERMISSION_SCOPE_WORKSPACE`** (además de CONVERSATION, PROJECT,
+  GLOBAL, ONCE). Presets nuevos **`AGENT_PERMISSION_PRESET_VETTED`** y
+  **`_NONE`**; `auto-mode-permission-preset = "auto"`,
+  `consolidate-permission-presets = true`.
+- `orchestrator-model-roles`:
+  `{"orchestrators":["gemini-4-neon","gemini-4-carbon","gemini-4-argon","claude-opus-5-5"],
+  "executors":["gemini-helium","gemini-4-hydrogen","gemini-4-neon","claude-sonnet-5-5"]}`
+  (ejecutores nuevos frente al baseline: `gemini-helium`, `gemini-4-neon`).
+  Tiers: `INHERIT/FLASH/FLASH_LITE/PRO`.
+- Proveedores: `MODEL_PROVIDER_ANTIGRAVITY` nuevo; pricing `STATIC_CREDIT`
+  nuevo. Nombres internos de modelos (`gemini-4-*`, `claude-opus-5-5-*`,
+  `lyria-3`, `gemini-nano-banana-3`…): códigos internos, no van al catálogo.
+
+### 2.5 Otras capacidades observadas
+
+| Capacidad | Evidencia | Nota |
+|---|---|---|
+| **Plan en dos fases/modelos** | `enter_plan_mode`, `plan_mode_review`, prompts «you are the execution model», «the planning model that wrote the plan», `[plan review due]`, `use-slash-plan` | [OBSERVADO] contratos; [INFERIDO] orquestación planificador→ejecutor |
+| **Sandbox `exebox` Windows** | `devtools/ai/sandbox/exebox/**` (`exebox_windows.go`, `exebox_psec_windows.go`, `exebox_escape_windows.go`, `CreateJobObjectW`, `grantSessionDesktop`), flag `enable-run-workflow-sandbox` | [OBSERVADO] |
+| **Computer use/Windows+Hub+viewer** | flags `enable-agy-cli/hub-cua-windows`, `enable-agy-hub-cua-ax-diff/bg-input/bg-passthrough/script-mode/tray`; `computer/actuatorhost`, `viewerhost`, `computer_viewer.proto`, `computerActuatorBackends`, agente `computer.go` | [OBSERVADO] |
+| **Navegador webview** | `cortex/ext/plugins/browser/webview_browser*.go` (consent, download, form fill, url safety, script), `viewerhost`; flags `enable-hub-builtin-browser`, `enable-browser-subagent-*` | [OBSERVADO] |
+| **Agentes remotos / host bridge** | protos `host_bridge.proto`, `remote_agent_proxy.proto`; `remote_agent*.go`, `host_bridge.go`, `remotecontrol/remote_control_v2.go`; RPC `SetLocalMachineBridgeConnected` | [OBSERVADO] |
+| **Teamwork/Swarm ampliados** | `customizations/builtin/teamwork/{pipeline_sentinel_agent,pipeline_conductor,duo_discover_*,document_review/*,swe_team/*,swe_light/*,colosseum_simplify/*,lemma_*,swarm_orchestrator,swarm_follower}`, `builtin/owl/{deepcoder,deepinvestigator}`, `builtin/agents/{audio_generator,browser,browser_eval,computer,image_generator,research}.go` | [OBSERVADO] nombres; [INFERIDO] plantillas |
+| **Sidecars SDK/gateway** | `enable-sidecar-sdk`, `enable-ui-sidecars`, `sidecar-gateway=true`, RPCs `SubscribeToSidecars`, `ListConversationSidecars` | [OBSERVADO] |
+| **Tareas programadas v2** | `scheduled-tasks-v2=true`, `ScheduleToolConfig`, `NewScheduleToolConverter` | [OBSERVADO]; [INFERIDO] |
+| **Medios** | `generate_audio.go`, `GenerateVideoToolConfig`, `GenerateImageToolConfig`, `generate_music/speech`, `enable-audio-transcription`, agentes `audio_generator`/`image_generator` | [OBSERVADO] |
+| **Fork/navegación de conversaciones** | flags `enable-conversation-forking`, `-fork-at-historical-step`, `-fork-in-new-worktree`, `-fork-provenance`, `-fork-with-subagents`, `-conversation-navigator`, `-conversation-only-revert`, `-selection-quoting` | [OBSERVADO] flags |
+| **Generative UI / URL artifacts** | prompts `jetski-generative-ui` (`<agent-embed src="file:///…">`), `enable-url-artifacts` (`.url.json` + `ArtifactMetadata.UserFacing`), `artifacts.tmpl` | [OBSERVADO] |
+| **Hardening** | `enable-scoped-csrf-tokens`, `enable-authenticated-ui-bootstrap`, `enable-vscode-injection-removal`, `url_safety` | [OBSERVADO] flags |
+| **Prompts nuevos** | `system_prompts/work_efficiently` (batching de herramientas), `work_efficiently`, plantillas de voz (12) | [OBSERVADO] |
+
+Sin coincidencias de `desktopHost` ni `scriptJail` en el binario: esos nombres
+son de la capa Electron.
+
+---
+
+## 3. UI medida en vivo (2.43.1, 1920×1016, español, tema Nord)
+
+Las medidas en píxeles no son directamente comparables con el baseline 2.36
+(que se midió a 1440×900); las alturas y estilos de componente sí.
+
+### 3.1 Shell
+
+- **Cabecera de 46 px** (contenido 42 desde y=4) frente a 30 px en 2.36. **Ya no
+  hay barra «Antigravity/Workspace/View/Window»**: hay un menú de aplicación
+  compacto (logo+chevron, `app-logo-menu-trigger`, 42×28, aria «Menú de la
+  aplicación») con popover de **161,7×122,7** (radio 12, padding 4, filas
+  26,6, texto 13/18,57 w350) y submenús **Archivo** (281×91,7: *Nueva
+  conversación* `Ctrl+N`, *Crear proyecto*, *Abrir paleta de comandos*
+  `Ctrl+Mayús+P`) y **Zoom** (160×91,7: *Ampliar*, *Reducir*, *Restablecer*),
+  más *Versión 2.43.1* y *Buscar actualizaciones*.
+- Botones de título: 28×28, radio píldora, icono 18×18 (logo con radio 8);
+  `sidebar-toggle`, «Ir atrás», «Ir adelante», «Buscar conversaciones»
+  (`sidebar-search-button`), ranura de anuncios, toolbar del panel
+  (`pane-titlebar-toolbar`, 28 px de alto), **«Más acciones»**
+  (`titlebar-more-actions`, menú 180×36,6 con *Complementos → Swarm*),
+  **«Alternar panel lateral»** (`toggle-aux-sidebar`) que cambia a
+  **«Maximizar panel»** (`toggle-maximize-pane`) con el panel abierto, y
+  controles de ventana propios (`custom-window-controls`, 96×46, 3 botones de
+  28×28) y reserva de 104 px.
+
+### 3.2 Composer y estado vacío
+
+- Caja `agent-input-box` **768×118**; tarjeta visual radio **21 px** (exterior) y
+  **20 px** (interior, padding 4); barra inferior 766×36, padding 4/8/4/4.
+- Saludo con dos variantes observadas («Te damos la bienvenida de nuevo, …
+  ¿Por dónde seguimos?» / «Nos alegra verte, … ¿Qué es lo siguiente?»), h1
+  24/32 w350, marca SVG 112×112 al 15 % de opacidad.
+- Pastillas: **Ubicación** «Este ordenador» (148×28; aria «Dónde se ejecuta el
+  agente, actual: Este ordenador»), **Proyecto** «test» (74,8×28), **Entorno**
+  «Copia local» (110,4×28; `environment-selector-trigger`, sustituye a la
+  pastilla de rama de 2.36; menú 320×100 con *Copia local* y *Nuevo árbol de
+  trabajo* + nota «Los árboles de trabajo están disponibles para repositorios de
+  Git»), **Añadir contexto** (28×28; menú 160×195 con Archivos, Carpeta,
+  Menciones, Acciones, Navegador, Drive «Configurar»), **Modelo** (184,7×28,
+  «Gemini Hydrogen» + «Medio»), **Permisos** (78,7×28, «Turbo»), grabar nota de
+  voz y modo de voz (28×28, fuera de alcance). **Sin botón Enviar visible en
+  estado vacío.** Placeholder: «Pregunta lo que quieras, @ para mencionar, /
+  para acciones».
+- **Menú de ubicación** (260×141,7): **Este ordenador** («Se ejecuta en este
+  ordenador»), **Remoto** («Se ejecuta en un entorno en la nube»), **Host SSH**.
+  Lo remoto en la nube está fuera de alcance (cuentas/backend); Host SSH encaja
+  con nuestro `ssh.cjs`.
+- **Menú de permisos** (`permissions-menu`, 588,3×172,7, cabecera «Permisos
+  locales»): **Solicitar revisión** («Ejecutar comandos en el entorno aislado;
+  preguntar antes de realizar operaciones sensibles»), **Automático** («Decidir
+  automáticamente si se ejecutan los comandos»), **Turbo** con etiqueta «De los
+  ajustes» («Ejecutar todos los comandos sin restricciones»). **Ya no existe
+  «Default».**
+- **Menú de modelo** (344×307,8): Gemini Helium · Medio · **Nuevo** (actual:
+  Hydrogen), cabecera de bloqueo «Available on paid plans…», bloqueados Gemini
+  Carbon / Gemini Neon / Claude Opus 5.5 / Claude Sonnet 5.5 con «Plan de pago»,
+  «Ver uso» y pie «Starter Quota / Límites más altos con AI Pro / Mejorar».
+  Todo lo de planes/cuotas se excluye; sirve la estructura (cabecera con
+  refresco, filas con esfuerzo e insignia «Nuevo»).
+- **Kebab de conversación** (180×249,5): Cambiar nombre, Anclar, Marcar como
+  leído, Copiar (submenú: Nombre/ID/Proyecto), **Bifurcar**, **Dividir**
+  (submenú: a la derecha / hacia abajo), Archivar, Eliminar.
+- **Toques de temporada**: overlays `holiday-snow-overlay`,
+  `holiday-snow-ridge-hit`, `holiday-frost-overlay` y botón «Ocultar toques de
+  temporada» (20×20, opacidad 0 en reposo); ajuste «Toques de temporada» en
+  Aspecto («Pequeños detalles festivos hasta el 1 de enero»). Se puede omitir sin
+  romper paridad estructural (es temporal).
+
+### 3.3 Barra lateral
+
+- Ancho **256** (nav `role=navigation` aria «Barra lateral», bg #383D49);
+  Nueva conversación / Automatizaciones / Complementos (32 px de alto, radio 8,
+  icono 16, atajo `Ctrl+N` en `kbd` solo visible en hover); secciones **Sin
+  leer** (3 filas) e **Inactivo** (5 filas) con `section-header` 12/16 w450 y
+  botones en hover **Crear nuevo proyecto** y **Personalizar barra lateral**
+  (20×20); filas 240×32, título 14/20 w450, kbd `Ctrl+1…8` en hover
+  (40,3×18), punto de no leído 16×16, tiempo relativo 12/16 opacidad 0.6;
+  «Mostrar 17 más»; Ajustes abajo (240×32).
+- **Personalizar barra lateral** (240×156,8): Agrupar por (Proyecto / Repositorio
+  / Entorno / Estado / Ninguno; actual Estado), Ordenar por (Última
+  actualización), Filtros (Última actividad, Entorno, Mostrar automatizaciones,
+  Mostrar complementos), Solo archivadas, Avanzado.
+- **Buscador «fastpick»** (640×547): prefijo «Conversaciones», input «Buscar
+  conversaciones…», filtro y lista de opciones 630×32.
+- Páginas: **Automatizaciones** (`/sidecars`, «Crear con una petición» + insignia
+  «Nuevo», vacío «Aún no hay automatizaciones…»); **Complementos**
+  (`/customizations`, pestañas **Marketplace** / **Instalado**; aviso «Los
+  complementos añadidos se sincronizan con Antigravity remoto»; Instalado 1
+  Swarm «Integrado», contadores Habilidades y reglas 33, Agentes personalizados
+  0, Servidores MCP 0).
+
+### 3.4 Ajustes (modal 1024×812,8, radio 24)
+
+- Barra lateral de 224 con buscador «Buscar ajustes» (206×30) y 16 entradas:
+  **Preferencias** (General, Aspecto, Voz, Combinaciones de teclas,
+  Notificaciones), **Agente** (Modelos, Uso, Permisos, Navegador), **Sistema**
+  (Entornos), proyectos, **Sin proyecto** (Conversaciones, Enviar comentarios) y
+  cuenta. Ítems 208×28, radio 8, 14/20 w350; activo rgba(255,255,255,.133).
+- **General**: Diseño de la interfaz (**Trabajo del conocimiento** / **Ingeniería
+  de software**, tarjetas 306×112 radio 12), Cuadro de entrada (Mensajes en cola:
+  Poner en cola / Enviar inmediatamente; Enviar mensaje: Intro / Ctrl+Intro),
+  Aplicación (**Evitar la suspensión**, **Mantener en la barra de menús**,
+  **Búsqueda automática de actualizaciones**, switches 44×24) y Versión de la
+  aplicación `2.43.1`.
+- **Aspecto** (título «Apariencia»): Pasos de la conversación (Predeterminado /
+  Detallado), Idioma (combobox 211×28), Tema (Sistema/Claro/Oscuro), Contraste
+  (Predeterminado/Alto), Fuente, Tamaño, **Toques de temporada**; bloque **Tema
+  oscuro** con Preajuste (**Nord**), Fondo `2E3440`, Primer plano `D8DEE9`,
+  Énfasis `88C0D0`, vista previa de código y **Ajustes avanzados** (Ancho de la
+  conversación Estrecho/Predeterminado/Ancho/Rellenar; Indicador de contexto y
+  cuota; Entrada de chat flotante; Modo de lector de pantalla).
+- **Voz** (voz, micrófono, volumen) y **Notificaciones** (agente, sonido,
+  volumen, abrir preferencias del sistema).
+- **Combinaciones de teclas**: página con 3 secciones (Navegación, Conversación,
+  Controles de diseño) y muchos atajos nuevos (`Ctrl+K` selector de
+  conversaciones, `Ctrl+P` búsqueda de archivos, `Ctrl+T`/`Ctrl+W` pestañas,
+  `Ctrl+,` ajustes, `Ctrl+Alt+,` buscar en Ajustes, `Ctrl+B` barra lateral,
+  `Ctrl+Mayús+B`/`Ctrl+Alt+B` panel lateral, `Ctrl+Mayús+M` maximizar panel,
+  `Ctrl+J`/`Ctrl+\`` terminal, `Ctrl+F` buscar, `Ctrl+D` cancelar generación,
+  `Ctrl+/` modelos, `Ctrl+;` proyecto, `Ctrl+.` entorno, `Ctrl+E` pregunta
+  paralela, `Ctrl+D`/`Ctrl+Mayús+D` dividir conversación, `Alt+Mayús+P` fijar,
+  `Ctrl+Alt+A` archivar…).
+- **Modelos**: bloque «Claves de API» (solo clave de Gemini AI Studio visible;
+  NO hay sección de enrutamiento de orquestador en esta cuenta).
+- **Uso**: plan Starter Quota, cuota semanal 100 %, «Mejorar» (excluido).
+- **Permisos**: «Este ordenador» (Turbo) y «Remoto» (Turbo) + **Avanzado**
+  (Permisos de herramientas badge **8** → file access rules 8, Terminal commands,
+  MCP tools, Plugin permissions; Reglas de acceso a la red → Read URLs), con
+  subvistas y pestañas Este ordenador / Remoto; «Permisos de archivos»
+  (Lectura/Escritura + Añadir; reglas con combo Permitir + ruta + Editar/Quitar)
+  y «Permisos de red» (Lectura de URL).
+- **Navegador**: qué abre los enlaces (Navegador externo / integrado), Ubicación
+  de descargas (`C:\Users\Usuario\Downloads`, botón Cambiar…), Datos de
+  navegación (Gestionar / Borrar), Reglas de actuación del subagente (Editar).
+- **Entornos** (`settings-nav-item-Credentials`): **Control remoto** (switch),
+  **Secretos de red** (0, «Nunca se exponen… El proxy los inyecta…»),
+  **Variables de entorno** (0), **WSL** (Ubuntu + Conectar).
+- **Proyectos/Conversaciones**: Carpetas, **presupuesto de personalizaciones**
+  («3695 / 20.000 tókenes (18.5 %)»; habilidades 33; complementos 1; servidores
+  MCP 0), Zona de peligro (Eliminar proyecto).
+- **Cuenta**: telemetría, marketing, ocultar identidad, plan, cerrar sesión,
+  eliminar datos de Agentes remotos (excluido).
+- **Enviar comentarios**: categorías (incluye «Problema con Remote Control»),
+  descripción, pasos, adjuntar captura/logs (excluido como función).
+
+### 3.5 Panel lateral
+
+- Al abrir (`toggle-aux-sidebar`) aparece `side-panel-new-tab-view`
+  (619,8×962, padding 40/24/32), «Más acciones» se desplaza y aparece
+  **«Maximizar panel»** (`toggle-maximize-pane`). Vista «Nueva pestaña»:
+  buscador 571,8×32 placeholder «Buscar o introducir una URL» + tarjetas de
+  571,8×32: **Abrir archivo**, **Terminal**, **Navegador**, **Complementos**
+  (menú 200×63 con Swarm).
+
+---
+
+## 4. Viabilidad para Opengravity
+
+Criterios: coste cero (solo API del usuario), sin backend propio, Windows
+primero, y no fingir una función que no se pueda aplicar.
+
+### Adoptar ya (valor alto, esfuerzo bajo-medio)
+
+| Novedad 2.43 | Por qué encaja | Trabajo |
+|---|---|---|
+| **Cabecera 46 px y menú de aplicación compacto** (Archivo/Zoom) + «Más acciones» + «Maximizar panel» | Paridad visual medible; sustituye la barra 2.36 | `renderer/app.js`, `styles.css`; medir con CDP |
+| **Entorno en el composer** («Copia local» / «Nuevo árbol de trabajo») en lugar de la pastilla de rama | El worktree ya existe (`worktree.cjs`); es la forma 2.43 de exponerlo | renderer + IPC |
+| **Ubicación**: dejar «Este ordenador» y **Host SSH** (nuestro `ssh.cjs`), omitir «Remoto» nube | No fingir backend | renderer + IPC ssh |
+| **Menú de permisos «Permisos locales»**: Solicitar revisión / Automático / Turbo «De los ajustes» (sin Default) | Nombres semántica 2.43; el motor de permisos ya existe | renderer + i18n |
+| **Ajustes rediseñados** con **buscador** y secciones nuevas: Aspecto (tema Norte/claro/oscuro, contraste, fuente, tamaño, idioma, pasos), Navegador (enlaces, descargas, datos), Permisos (local/remoto + Avanzado: archivos/terminal/MCP/complementos/red), Entornos (secretos, variables, WSL), Conversaciones | La mayor parte son datos y pantallas que ya existen en el motor; el rediseño es el hueco visible | `renderer/settings.js`, `index.html`, `styles.css` |
+| **Kebab de conversación**: Copiar, **Bifurcar**, **Dividir**, Archivar | Fork/archivar ya hay base de sesiones; split view es UI | renderer + `persistence` |
+| **Barra lateral**: Personalizar barra lateral (agrupar por estado/proyecto/repo/entorno, filtros, solo archivadas), atajos `Ctrl+1…8`, secciones Sin leer/Inactivo | Muy visible, sin backend | renderer + estado |
+| **Hooks extendidos** (`STOP`, `PRE_INVOCATION`, `POST_INVOCATION`), estado de hooks e importación de hooks de Claude | `hooks.cjs` ya envuelve herramientas; es ampliar el enum de eventos | `electron/hooks.cjs` + pruebas |
+| **Herramientas de navegador de red** (`browser_get_network_request`, `browser_list_network_requests`) | La familia de navegador ya tiene 14 herramientas | `electron/browser-*.cjs` |
+| **`enter_plan_mode` en dos fases/modelos** + revisión de plan | `plan-mode.cjs` y roles de modelo locales encajan | `electron/plan-mode.cjs`, prompt |
+| **Herramientas de estado/plan**: `update_focus`, `update_steps`, `task_boundary`, `workspace_api`, `skill_search`, `schedule`, `send_command_input` | Contratos locales; el despacho por nombre ya existe; `schedule` se apoya en `cron.cjs` | `electron/tools-extra.cjs`/`src/tools` |
+| **MCP Apps** | iframes aislados por origen y partición derivada del hash (patrón observado); el MCP básico ya está | `electron/` + renderer |
+| **Copiar el patrón `exebox`** para el sandbox de `run_workflow` (Job Objects/ACL, ya tenemos lanzador C#) | Refuerza lo que ya hicimos en `sandbox.cjs` | `electron/sandbox*.cjs` |
+| **Búsqueda en ajustes + página de atajos** (lista de 2.43) | Paridad y accesibilidad | renderer |
+| **Navegador**: abrir enlaces en interno/externo, carpeta de descargas, datos de navegación | El navegador integrado ya existe | `electron/browser-proxy.cjs`, renderer |
+| **`services/settingsService`**: runInBackground / keepComputerAwake / autoCheckForUpdates (bandeja opcional) | Ajustes nativos, sin coste | `electron/main.cjs` |
+
+### Siguiente (valor alto, esfuerzo medio)
+
+- **Teamwork/agentes integrados nuevos** (duo_discover, document_review,
+  swe_team, colosseum_simplify, owl deepcoder/deepinvestigator): plantillas y
+  prompts sobre el planificador actual; empezar por 1-2.
+- **Roles de modelo orquestador/ejecutor** (`enable-orchestrator-model-selection`).
+- **Scopes de permisos** `WORKSPACE`, presets `VETTED`/`NONE`, modo automático.
+- **Fork de conversación**: al paso histórico, en worktree, con subagentes,
+  provenance.
+- **Navegador webview** con consentimiento, descargas, formularios y `script
+  guard`; `webview_browser` como herramienta.
+- **Remote SSH** (nuestro `ssh.cjs` + `remote-project.cjs` → gestor de hosts y
+  ventanas remotas).
+- **WSL**: conectar la app a una distro («Conectar» en Entornos, «Reopen
+  Locally»).
+- **Generative UI / URL artifacts** (`.url.json` + `ArtifactMetadata.UserFacing`).
+- **Generación de audio/música/speech/video**: solo con proveedor real
+  configurado; no botones muertos.
+- **Notebooks**: leer/ejecutar además de editar.
+- **Marketplace de plugins**: **excluido** por regla; el formato de bundles y la
+  importación local sí.
+
+### Experimental o más adelante
+
+- **Computer use Windows/Hub** (flags apagados en Windows; helper firmado,
+  preview por MessagePort/WebCodecs). Es plataforma, no paridad de UI.
+- **Swarm nativo** (tablero, canales, monitores, grafo) y **Battle Mode**:
+  posible con worktrees y flags, con aviso de coste.
+- **Workflows en Python con sandbox**; `run_workflow` actual no llega a eso.
+- **Electron 44** (evaluar aparte: nativos y empaquetado).
+- **Sidecars SDK/gateway**, **harness oneharness**, **base de conocimiento /
+  cluster query**: dependen de backend/cuenta.
+
+### No copiar
+
+- Hub, cuentas, planes, cuotas, insignias de plan, marketplace/plugin accounts,
+  auth de plugins, telemetría, «Eliminar todos los datos de Agentes remotos».
+- **Remoto** (entorno en la nube), **Remote Control / desktopHost / browser
+  stream / viewer** (ActuatorService + WebRTC + backend), **Voice mode** (Gemini
+  Live), **computer use** como función de paridad, **sidecars**, **ideInstall**
+  de Antigravity IDE, **modelos propietarios internos** (`gemini-4-*`,
+  `claude-*-5-5` como nombres internos), **prompts/código de terceros**.
+
+---
+
+## 5. Plan propuesto por fases
+
+**Fase 1 — Paridad de shell y ajustes 2.43 (1-2 días).** Cabecera 46 px y menú
+de aplicación compacto (Archivo/Zoom), «Más acciones», «Maximizar panel»;
+Entorno («Copia local» / «Nuevo árbol de trabajo») y ubicación (Este ordenador /
+Host SSH); menú Permisos locales; Ajustes rediseñados con buscador y las
+secciones nuevas (Aspecto con temas, Navegador, Permisos, Entornos,
+Conversaciones); barra lateral (Personalizar, atajos, secciones); kebab de
+conversación (Copiar/Bifurcar/Dividir/Archivar); nuevo panel lateral (tarjetas +
+buscador); páginas Automatizaciones/Complementos locales; atajos documentados
+en una página. Medir contra 2.43.1 con CDP; `npm test` en verde.
+
+**Fase 2 — Herramientas, hooks y automatización (3-5 días).** Hooks de ciclo de
+vida extendidos (STOP/PRE_INVOCATION/POST_INVOCATION + importación Claude + estado),
+herramientas de navegador de red, `enter_plan_mode` en dos fases, herramientas de
+estado/plan (`update_focus`, `update_steps`, `task_boundary`, `workspace_api`,
+`skill_search`, `schedule`, `send_command_input`), MCP Apps, `exebox` para
+workflows, URL artifacts/generative UI, más tipos de subagente y `Workspace`.
+
+**Fase 3 — Orquestación y ecosistema (1-2 semanas).** Teamwork con plantillas
+nuevas, roles de modelo, permisos por ámbito (`WORKSPACE`, presets `VETTED`/`NONE`),
+fork de conversación (paso histórico/worktree/subagentes), navegador webview
+con `webview_browser` y guard, SSH remoto y WSL, notebooks de ejecución;
+Swarm/Battle Mode tras flag y aviso de coste.
+
+**Fase 4 — Plataforma.** Evaluar Electron 44 y computer use Windows solo si hay
+necesidad real; remedir la UI y el empaquetado.
+
+---
+
+## 6. Incógnitas y límites
+
+- No hay asar 2.36 para diff por ficheros: la comparación es contra lo
+  documentado en `antigravity-2.36.md`, no contra el árbol 2.36.
+- El escaneo del binario es estático: los flags `enable-*` son defaults de
+  compilación, no prueba de activación para este usuario. No se ejecutó ningún
+  turno del agente (Swarm, Teamwork, Battle Mode, webview_browser, computer use
+  y agentes remotos son estáticos, no vistos funcionando).
+- La UI se midió en vivo a 1920×1016 y en español; no a 1440×900. No se abrió
+  conversación (Overview/Review), ni terminal/navegador/archivo del panel
+  lateral, ni el submenú «Avanzado» de la barra lateral, ni el menú de esfuerzo
+  del modelo, ni las subvistas de permisos de terminal/MCP/complementos.
+- Las medidas de componentes de 2.36 se tomaron en inglés y a 1440×900: la
+  comparación exacta requiere remedir 2.43.1 y Opengravity a la misma ventana e
+  idioma.
+- Evidencia cruda: `%TEMP%\agy243\asar` (asar extraído),
+  `%TEMP%\agy243\informe-motor-243.md` (escaneo del binario) y
+  `%TEMP%\agy243\informe-ui-243.md` (medición CDP, con JSON y capturas). El
+  asar 2.36 en `%TEMP%\agy-236` ya no existe.
