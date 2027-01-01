@@ -1,8 +1,12 @@
 # Publicar Opengravity 0.4.1
 
-Estado: **artefactos listos y verificados**; pendiente crear la release de GitHub
-y subir los assets (se hace a continuación con la API). `main` y el tag `v0.4.1`
-se empujan a `origin`.
+Estado: **publicada** el 2027-01-01:
+<https://github.com/dario90vlc/opengravity/releases/tag/v0.4.1>
+
+Commit y tag: `f3d50e9` (`v0.4.1`), empujados a `origin`; la release tiene los
+cinco assets de la tabla y sus `digest` de GitHub coinciden con los SHA-256
+locales (`Opengravity-Setup-0.4.1.exe` `87c8bb49…`, `Opengravity-0.4.1.exe`
+`8915a194…`), y `latest.yml` coincide con el Setup.
 
 0.4.1 es la release vigente de la línea 0.4 (Electron 44.13.4 / Chromium 152) y
 sustituye a la 0.4.0: añade el icono `edit` que faltaba (`data-icon="edit"` del
@@ -26,6 +30,8 @@ verde.
 | `release/SHA256SUMS.txt` | — | huellas de los dos `.exe` |
 
 No se suben los artefactos antiguos de 0.4.0 ni 0.3.1 que siguen en `release/`.
+La 0.4.0 sigue publicada como release histórica (su documento es
+`docs/release-0.4.0.md`).
 
 ## Pasos
 
@@ -40,14 +46,12 @@ Hechos:
    LICENSE, fuentes, huellas, `latest.yml`), instalación silenciosa en carpeta
    temporal, arranque con CDP, selector «No Project», terminal con hijo real,
    cierre sin huérfanos y desinstalación limpia.
-4. Push de `main` y del tag `v0.4.1` a `origin`.
-
-Pendientes:
-
-5. Crear la release de GitHub para el tag `v0.4.1`, subir los cinco assets de la
-   tabla y publicarla (después de borrador solo si los `digest` coinciden).
-6. Comprobar después de subir: `sha512`/`size` de `latest.yml` contra el Setup,
-   y `digest` de GitHub contra `SHA256SUMS.txt`.
+4. Push de `main` (`f3d50e9`) y del tag `v0.4.1` a `origin`.
+5. Release de GitHub creada como borrador, assets subidos con `curl` (las
+   rutas de Windows, no `/c/...`, para `@fichero` y `-o`) y publicada tras
+   comprobar tamaños y `digest`.
+6. Comprobado después de subir: `sha512`/`size` de `latest.yml` contra el Setup
+   y `digest` de GitHub contra `SHA256SUMS.txt` y los SHA-256 locales.
 
 ```bash
 npm run verify:release
