@@ -2,6 +2,28 @@
 
 All notable changes to Opengravity are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Shell aligned with Antigravity 2.43.1: 46 px header, compact application menu
+  (logo trigger, File and Zoom submenus, version and update check) and a
+  **Maximize panel** button that appears while a side panel is open.
+- Composer measured against 2.43.1: the branch pill becomes the **environment**
+  pill (Local copy / New Worktree, with the Git note) and the permissions pill
+  opens **Local permissions** with three described options (Request review /
+  Automatic / Turbo, with the From settings tag).
+- Settings: sidebar search box, grouped navigation (Preferences / Agent /
+  System) and a **Permissions** section with the per-tool and network subviews.
+- Conversation menu gains Open, Rename, Copy name, Copy conversation ID,
+  Export as Markdown and Delete; **Customize sidebar** now groups by project or
+  none and sorts by last update or oldest first.
+
+### Changed
+
+- Settings sidebar is 224 px wide, the modal grows to 80vh (max 812.8 px) and
+  the window title-bar overlay is 46 px tall, matching 2.43.1.
+
 ## [0.3.1] — 2026-11-30
 
 ### Added

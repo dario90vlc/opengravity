@@ -23,6 +23,7 @@
     feedback: $('settings-feedback'),
     projects: $('settings-projects'),
     projectsMore: $('settings-projects-more'),
+    searchInput: $('settings-search-input'),
   };
 
   /** Valores por defecto de las preferencias. */
@@ -95,6 +96,10 @@
       title: 'Models & Usage',
       subtitle: 'Elige el proveedor y el modelo que usa el agente.',
     },
+    permissions: {
+      title: 'Permissions',
+      subtitle: 'Control what the agent can access and run without asking for approval.',
+    },
     browser: {
       title: 'Browser',
       subtitle: 'Configure built-in browser, link opening, and browser subagent preferences.',
@@ -139,12 +144,12 @@
     tools: {
       title: 'Tool Permissions',
       subtitle: 'Permisos por herramienta. Tienen prioridad sobre el preset global.',
-      parent: 'general',
+      parent: 'permissions',
     },
     network: {
       title: 'Network Access Rules',
       subtitle: 'Dominios permitidos y denegados para lectura y navegación.',
-      parent: 'general',
+      parent: 'permissions',
     },
     plugins: {
       title: 'Plugins',
@@ -547,38 +552,6 @@
         ],
       }),
       makeSection({
-        title: 'Global Permissions',
-        desc: 'Configure global allowed and denied resource permissions. Learn more.',
-        rows: [
-          makeRow({
-            label: 'Permission Preset',
-            desc: 'Controls the actions the agent can take.',
-            control: makeSelect({
-              options: [
-                { label: 'Request Review', description: 'Every command requires approval.' },
-                { label: 'Default', description: 'Ask before sensitive operations.' },
-                { label: 'Auto (Preview)', description: 'Decide alone whether the command may run.' },
-                { label: 'Turbo', description: 'Run without restrictions.' },
-              ],
-              value: prefs.permissionPreset,
-              onChange: (value) => setPref('permissionPreset', value),
-            }),
-          }),
-          makeRow({
-            label: 'Tool Permissions',
-            desc: 'Modify permissions for file, terminal, and MCP tools.',
-            badge: 8,
-            control: makeButton({ label: 'Open', onClick: () => selectSection('tools') }),
-          }),
-          makeRow({
-            label: 'Network Access Rules',
-            desc: 'Configure allowed and denied URLs for reading.',
-            control: makeButton({ label: 'Open', onClick: () => selectSection('network') }),
-          }),
-        ],
-      }),
-
-      makeSection({
         title: 'Agent Behavior',
         desc: null,
         rows: [
@@ -641,6 +614,42 @@
         `${availableProviders} of ${state.providers.length} model providers available. ` +
           'Configure them in Models.',
       ),
+    ];
+  }
+
+  /** Sección Permissions (2.43.1): preset «Este ordenador» y acceso a las reglas. */
+  function renderPermissions() {
+    return [
+      makeSection({
+        title: 'Permissions',
+        desc: 'Configure what the agent can do in local conversations and the remote environment.',
+        rows: [
+          makeRow({
+            label: 'This computer',
+            desc: 'Controls the actions the agent can take.',
+            control: makeSelect({
+              options: [
+                { value: 'Request Review', label: 'Request review', description: 'Run commands in the sandbox; ask before sensitive operations.' },
+                { value: 'Auto (Preview)', label: 'Automatic', description: 'Decide automatically whether commands run.' },
+                { value: 'Turbo', label: 'Turbo', description: 'Run all commands without restrictions.' },
+              ],
+              value: prefs.permissionPreset,
+              onChange: (value) => setPref('permissionPreset', value),
+            }),
+          }),
+          makeRow({
+            label: 'Tool permissions',
+            desc: 'Modify permissions for file, terminal, and MCP tools.',
+            badge: 8,
+            control: makeButton({ label: 'Open', onClick: () => selectSection('tools') }),
+          }),
+          makeRow({
+            label: 'Network access rules',
+            desc: 'Configure allowed and denied URLs for reading.',
+            control: makeButton({ label: 'Open', onClick: () => selectSection('network') }),
+          }),
+        ],
+      }),
     ];
   }
 
@@ -2309,6 +2318,7 @@
     conversations: renderConversations,
     feedback: renderFeedback,
     models: renderModels,
+    permissions: renderPermissions,
     browser: renderBrowser,
     customizations: renderCustomizations,
     application: renderApplication,
@@ -2324,6 +2334,42 @@
   // -------------------------------------------------------------------------
   // Navegación y ciclo de vida
   // -------------------------------------------------------------------------
+
+  /** Filtra la navegación por texto (buscador de ajustes, 2.43.1). */
+  function filtrarAjustes(query) {
+    const q = String(query ?? '').trim().toLowerCase();
+    for (const child of [...els.nav.children]) {
+      if (child.matches('[data-section]')) {
+        child.hidden = Boolean(q) && !child.textContent.toLowerCase().includes(q);
+      } else if (child.classList.contains('settings__projects')) {
+        // Los proyectos se ocultan mientras se busca; al limpiar vuelven.
+        child.hidden = Boolean(q);
+      } else if (child.id === 'settings-projects-more') {
+        if (q) child.hidden = true;
+      } else if (child.classList.contains('settings__nav-group')) {
+        let has = false;
+        for (
+          let n = child.nextElementSibling;
+          n && !n.classList.contains('settings__nav-group');
+          n = n.nextElementSibling
+        ) {
+          if (n.matches('[data-section]') && !n.hidden) {
+            has = true;
+            break;
+          }
+          if (n.classList.contains('settings__projects') && !n.hidden && n.children.length > 0) {
+            has = true;
+            break;
+          }
+          if (n.id === 'settings-projects-more' && !n.hidden) {
+            has = true;
+            break;
+          }
+        }
+        child.hidden = !has;
+      }
+    }
+  }
 
   function render() {
     const meta = SECTIONS[active] ?? SECTIONS.general;
@@ -2349,6 +2395,7 @@
       shortcuts: 'Shortcuts',
       notifications: 'Notifications',
       models: 'Models',
+      permissions: 'Permissions',
       browser: 'Browser',
       conversations: 'Conversations',
       account: 'Account',
@@ -2361,6 +2408,7 @@
     }
     els.feedback?.classList.toggle('is-active', active === 'feedback');
     renderProyectos();
+    filtrarAjustes(els.searchInput?.value ?? '');
   }
 
   function selectSection(section) {
@@ -2431,6 +2479,10 @@
 
   function open(section) {
     if (section && SECTIONS[section]) active = section;
+    if (els.searchInput && els.searchInput.value) {
+      els.searchInput.value = '';
+      filtrarAjustes('');
+    }
     focoPrevio = document.activeElement;
     // El resto de la app queda inerte mientras el diálogo está abierto.
     document.querySelector('.app')?.setAttribute('inert', '');
@@ -2506,6 +2558,13 @@
     });
 
     els.feedback.addEventListener('click', () => selectSection('feedback'));
+    els.searchInput?.addEventListener('input', () => filtrarAjustes(els.searchInput.value));
+    els.searchInput?.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        els.searchInput.value = '';
+        filtrarAjustes('');
+      }
+    });
     els.projectsMore?.addEventListener('click', () => {
       mostrarTodosLosProyectos = !mostrarTodosLosProyectos;
       renderProyectos();

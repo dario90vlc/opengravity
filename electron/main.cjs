@@ -3145,7 +3145,7 @@ function createWindow() {
     titleBarStyle: 'hidden',
     // Los botones de ventana los dibuja el sistema (como el original): el color
     // se sincroniza con el tema en aplicarBarraDeTitulo().
-    ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: '#111114', symbolColor: '#eaebf1', height: 30 } }),
+    ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: '#111114', symbolColor: '#eaebf1', height: 46 } }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

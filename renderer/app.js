@@ -331,6 +331,67 @@ function marcarConversacionOcupada() {
   }
 }
 
+/** Aplica una opción de la barra lateral (agrupar / ordenar) y la persiste. */
+function aplicarOpcionBarraLateral(clave, valor) {
+  ui.prefs[clave] = valor;
+  renderConversations();
+  window.api.setPrefs({ [clave]: valor }).catch(() => {});
+}
+
+/** Menú «Personalizar barra lateral» (2.43.1): agrupar y ordenar, con estado real. */
+function abrirOpcionesBarraLateral(ancla) {
+  if (!ancla) return;
+  if (menuComposer?.dataset.tipo === 'barra') {
+    cerrarMenuComposer();
+    return;
+  }
+  cerrarMenuComposer();
+
+  const rect = ancla.getBoundingClientRect();
+  const panel = document.createElement('div');
+  panel.className = 'composer-menu composer-menu--barra';
+  panel.dataset.tipo = 'barra';
+  panel.setAttribute('role', 'menu');
+  panel.style.left = `${Math.round(rect.left)}px`;
+  panel.style.top = `${Math.round(rect.bottom + 4)}px`;
+  panel.style.width = '240px';
+
+  const grupoActual = ui.prefs.sidebarGroupBy ?? 'project';
+  const ordenActual = ui.prefs.sidebarSort ?? 'recent';
+
+  const cabecera = (texto) => {
+    const h = document.createElement('div');
+    h.className = 'composer-menu__header';
+    h.textContent = texto;
+    panel.append(h);
+  };
+
+  cabecera('Group by');
+  panel.append(
+    filaDeMenuComposer({ icono: 'project', titulo: 'Project', check: grupoActual === 'project', accion: 'group:project' }),
+    filaDeMenuComposer({ icono: 'projectOff', titulo: 'None', check: grupoActual === 'none', accion: 'group:none' }),
+  );
+
+  cabecera('Sort by');
+  panel.append(
+    filaDeMenuComposer({ icono: 'scrollBottom', titulo: 'Last updated', check: ordenActual === 'recent', accion: 'sort:recent' }),
+    filaDeMenuComposer({ icono: 'scrollBottom', titulo: 'Oldest first', check: ordenActual === 'oldest', accion: 'sort:oldest' }),
+  );
+
+  panel.addEventListener('click', (event) => {
+    const fila = event.target.closest?.('[data-accion]');
+    if (!fila) return;
+    cerrarMenuComposer();
+    const [tipo, valor] = fila.dataset.accion.split(':');
+    if (tipo === 'group') aplicarOpcionBarraLateral('sidebarGroupBy', valor);
+    if (tipo === 'sort') aplicarOpcionBarraLateral('sidebarSort', valor);
+  });
+
+  document.body.append(panel);
+  menuComposer = panel;
+  ancla.setAttribute('aria-expanded', 'true');
+}
+
 function renderConversations() {
   els.conversationList.replaceChildren();
 
@@ -344,10 +405,14 @@ function renderConversations() {
   const sinUsar = (session) =>
     (session.title ?? '') === 'Nueva conversación' && session.id !== ui.activeConversation;
 
+  const porFecha = (session) => Date.parse(session.updatedAt ?? session.createdAt ?? '') || 0;
+  const signoOrden = ui.prefs.sidebarSort === 'oldest' ? 1 : -1;
   const visible = (query
     ? ui.sessions.filter((session) => (session.title ?? '').toLowerCase().includes(query))
     : ui.sessions
-  ).filter((session) => !sinUsar(session));
+  )
+    .filter((session) => !sinUsar(session))
+    .sort((a, b) => (porFecha(a) - porFecha(b)) * signoOrden);
 
   if (visible.length === 0) {
     const empty = document.createElement('div');
@@ -362,12 +427,15 @@ function renderConversations() {
    * fila, con `padding-left: 30px` (título en x=38). Las demás van en la lista
    * de «Conversations». Se separan por `cwd`.
    */
-  const delProyecto = visible.filter(
-    (s) => ui.project && ((s.project ?? s.cwd) === ui.project),
-  );
-  const otras = visible.filter(
-    (s) => !ui.project || (s.project ?? s.cwd) !== ui.project,
-  );
+  const agrupar = ui.prefs.sidebarGroupBy ?? 'project';
+  const delProyecto =
+    agrupar === 'none'
+      ? []
+      : visible.filter((s) => ui.project && ((s.project ?? s.cwd) === ui.project));
+  const otras =
+    agrupar === 'none'
+      ? visible
+      : visible.filter((s) => !ui.project || (s.project ?? s.cwd) !== ui.project);
 
   const listaProyecto = document.getElementById('project-conversations');
   if (listaProyecto) listaProyecto.replaceChildren();
@@ -398,15 +466,12 @@ function renderConversations() {
     kebab.addEventListener('click', (event) => {
       event.stopPropagation();
       openContextMenu(event.clientX, event.clientY, [
-        {
-          label: 'Abrir',
-          onClick: () => openConversation(session.id),
-        },
-        {
-          label: 'Borrar conversación',
-          danger: true,
-          onClick: () => deleteConversation(session.id),
-        },
+        { label: 'Open', onClick: () => openConversation(session.id) },
+        { label: 'Rename conversation…', onClick: () => renameConversation(session.id) },
+        { label: 'Copy name', onClick: () => copiarAlPortapapeles(session.title ?? '') },
+        { label: 'Copy conversation ID', onClick: () => copiarAlPortapapeles(session.id) },
+        { label: 'Export as Markdown', onClick: () => exportConversation(session.id) },
+        { label: 'Delete conversation', danger: true, onClick: () => deleteConversation(session.id) },
       ]);
     });
     row.append(kebab);
@@ -498,9 +563,12 @@ function cerrarProjectMenu() {
 
 let menuComposer = null;
 
-/** Cierra el menú de ubicación o rama del composer. */
+/** Cierra el menú de ubicación, entorno o permisos del composer. */
 function cerrarMenuComposer() {
   if (menuComposer) {
+    if (menuComposer.dataset.ancla === 'permisos') {
+      document.getElementById('btn-turbo')?.setAttribute('aria-expanded', 'false');
+    }
     menuComposer.remove();
     menuComposer = null;
   }
@@ -577,31 +645,29 @@ function abrirMenuComposer(tipo, ancla) {
     panel.append(sep);
     panel.append(filaDeMenuComposer({ icono: 'terminal', titulo: 'SSH Host', accion: 'ssh' }));
   } else {
-    const repo = nombreProyecto(ui.project);
-    const cabecera = document.createElement('div');
-    cabecera.className = 'composer-menu__header';
-    cabecera.textContent = repo || 'Sin repositorio';
-    panel.append(cabecera);
+    // 2.43.1: «Seleccionar entorno» sustituye a la pastilla de rama.
+    // Menú 320×100: Copia local / Nuevo árbol de trabajo + nota de Git.
+    panel.classList.add('composer-menu--entorno');
+    panel.style.width = '320px';
     panel.append(
       filaDeMenuComposer({
-        icono: 'branch',
-        titulo: ancla.dataset.branch || 'main',
+        icono: 'computer',
+        titulo: 'Local copy',
         check: true,
-        accion: 'rama',
+        accion: 'local',
       }),
     );
-    const sep = document.createElement('div');
-    sep.className = 'composer-menu__sep';
-    panel.append(sep);
     panel.append(
       filaDeMenuComposer({
         icono: 'branch',
-        titulo: 'Work in a New Worktree',
-        descripcion: 'Keeps your checkout untouched',
+        titulo: 'New Worktree',
         accion: 'worktree',
-        alto: true,
       }),
     );
+    const nota = document.createElement('div');
+    nota.className = 'composer-menu__note';
+    nota.textContent = 'Worktrees are available for Git repositories';
+    panel.append(nota);
   }
 
   panel.addEventListener('click', (event) => {
@@ -623,9 +689,92 @@ function abrirMenuComposer(tipo, ancla) {
   ancla.setAttribute('aria-expanded', 'true');
 }
 
+/** Menú de permisos locales del composer (2.43.1): 3 presets con descripción. */
+const OPCIONES_PERMISOS = [
+  {
+    valor: 'Request Review',
+    titulo: 'Request review',
+    descripcion: 'Run commands in the sandbox; ask before sensitive operations.',
+    testid: 'permissions-preset-option-default',
+  },
+  {
+    valor: 'Auto (Preview)',
+    titulo: 'Automatic',
+    descripcion: 'Decide automatically whether commands run.',
+    testid: 'permissions-preset-option-auto',
+  },
+  {
+    valor: 'Turbo',
+    titulo: 'Turbo',
+    descripcion: 'Run all commands without restrictions.',
+    testid: 'permissions-preset-option-turbo',
+  },
+];
+
+function abrirMenuPermisos(ancla) {
+  if (!ancla) return;
+  if (menuComposer?.dataset.tipo === 'permisos') {
+    cerrarMenuComposer();
+    return;
+  }
+  cerrarMenuComposer();
+
+  const rect = ancla.getBoundingClientRect();
+  const panel = document.createElement('div');
+  panel.className = 'composer-menu composer-menu--permisos';
+  panel.dataset.tipo = 'permisos';
+  panel.dataset.ancla = 'permisos';
+  panel.setAttribute('role', 'menu');
+  panel.style.width = '588px';
+  panel.style.left = `${Math.max(8, Math.round(rect.right - 588))}px`;
+  panel.style.bottom = `${Math.round(window.innerHeight - rect.top + 4)}px`;
+
+  const cabecera = document.createElement('div');
+  cabecera.className = 'composer-menu__header';
+  cabecera.textContent = 'Local permissions';
+  panel.append(cabecera);
+
+  const actual = ui.prefs.permissionPreset ?? 'Turbo';
+  for (const opcion of OPCIONES_PERMISOS) {
+    const fila = filaDeMenuComposer({
+      icono: 'shield',
+      titulo: opcion.titulo,
+      descripcion: opcion.descripcion,
+      check: opcion.valor === actual,
+      accion: opcion.valor,
+      alto: true,
+    });
+    fila.dataset.testid = opcion.testid;
+    if (opcion.valor === actual) {
+      const etiqueta = document.createElement('span');
+      etiqueta.className = 'composer-menu__tag';
+      etiqueta.textContent = 'From settings';
+      fila.querySelector('.composer-menu__title')?.append(etiqueta);
+    }
+    panel.append(fila);
+  }
+
+  panel.addEventListener('click', (event) => {
+    const fila = event.target.closest?.('[data-accion]');
+    if (!fila) return;
+    cerrarMenuComposer();
+    void setPermissionPreset(fila.dataset.accion);
+  });
+
+  document.body.append(panel);
+  menuComposer = panel;
+  ancla.setAttribute('aria-expanded', 'true');
+}
+
 /** Crea un worktree del proyecto y cambia el workspace a él. */
 async function crearWorktreeDesdeComposer() {
-  const rama = document.getElementById('branch-label')?.textContent?.trim() || 'trabajo';
+  let rama = 'trabajo';
+  try {
+    const estado = await window.api.gitStatus();
+    if (estado?.ok && typeof estado.branch === 'string' && estado.branch) rama = estado.branch;
+  } catch {
+    // sin git: nombre por defecto
+  }
   try {
     const resultado = await window.api.gitWorktree({ name: rama });
     if (!resultado?.ok) {
@@ -659,31 +808,11 @@ function actualizarContextoComposer(estado) {
   const nombreP = ui.project ? nombreProyecto(ui.project) : 'No Project';
   projectBtn?.setAttribute('aria-label', `Select project, current: ${nombreP}`);
 
+  // 2.43.1: la pastilla de entorno («Copia local») sustituye a la de rama y
+  // está siempre visible; la rama no se pinta en el composer.
   const branchBtn = document.getElementById('btn-branch');
-  const branchLabel = document.getElementById('branch-label');
-  if (!branchBtn || !branchLabel) return;
-
-  const aplicar = (gitEstado) => {
-    if (gitEstado?.ok && typeof gitEstado.branch === 'string' && gitEstado.branch.length > 0) {
-      branchLabel.textContent = gitEstado.branch;
-      branchBtn.dataset.branch = gitEstado.branch;
-      branchBtn.title = `${nombreP} · ${gitEstado.branch} (Ctrl+.)`;
-      branchBtn.hidden = false;
-    } else {
-      branchBtn.hidden = true;
-    }
-  };
-
-  if (estado !== undefined) {
-    aplicar(estado);
-    return;
-  }
-  window.api
-    .gitStatus()
-    .then(aplicar)
-    .catch(() => {
-      branchBtn.hidden = true;
-    });
+  branchBtn?.setAttribute('aria-label', 'Select environment');
+  void estado;
 }
 
 /** Proyectos registrados, de más reciente a más antiguo. */
@@ -1004,8 +1133,15 @@ function closeMenus() {
   for (const panel of document.querySelectorAll('.menu__panel')) {
     panel.setAttribute('hidden', '');
   }
+  for (const sub of document.querySelectorAll('.menu__subpanel')) {
+    sub.setAttribute('hidden', '');
+  }
   for (const btn of document.querySelectorAll('[data-menu]')) {
     btn.classList.remove('is-open');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+  for (const btn of document.querySelectorAll('[data-submenu]')) {
+    btn.setAttribute('aria-expanded', 'false');
   }
 }
 
@@ -1019,7 +1155,22 @@ function toggleMenu(name) {
   if (!wasOpen) {
     panel.removeAttribute('hidden');
     button.classList.add('is-open');
+    button.setAttribute('aria-expanded', 'true');
   }
+}
+
+/** Abre el submenú de una fila del menú de aplicación (Archivo, Zoom). */
+function openSubmenu(row) {
+  const panel = row.closest('.menu__panel');
+  if (!panel) return;
+  for (const sub of panel.querySelectorAll('.menu__subpanel')) sub.setAttribute('hidden', '');
+  for (const other of panel.querySelectorAll('[data-submenu]')) {
+    other.setAttribute('aria-expanded', 'false');
+  }
+  const sub = panel.querySelector(`[data-subpanel="${row.dataset.submenu}"]`);
+  if (!sub) return;
+  sub.removeAttribute('hidden');
+  row.setAttribute('aria-expanded', 'true');
 }
 
 async function runMenuAction(action) {
@@ -2598,6 +2749,16 @@ function movePaletteSelection(delta) {
   nodes[paletteIndex]?.scrollIntoView({ block: 'nearest' });
 }
 
+/** Sincroniza el botón «Maximizar panel» de la cabecera (visible con panel abierto). */
+function syncMaximizePaneBtn() {
+  const btn = document.getElementById('btn-maximize-pane');
+  if (!btn) return;
+  const abierto = !els.editorPane.hidden || Boolean(els.auxPanel && !els.auxPanel.hidden);
+  btn.hidden = !abierto || !btn.closest('.pane-titlebar__actions')?.offsetParent;
+  const maximizado = document.querySelector('.body')?.classList.contains('is-aux-maximized');
+  btn.setAttribute('aria-pressed', String(Boolean(maximizado)));
+}
+
 /** Muestra u oculta el panel auxiliar (editor / nueva pestaña). */
 function toggleEditorPane(force) {
   const open = force ?? els.editorPane.hidden;
@@ -2609,6 +2770,7 @@ function toggleEditorPane(force) {
 
   const button = document.getElementById('toggle-aux-pane');
   if (button) button.setAttribute('aria-pressed', String(open));
+  syncMaximizePaneBtn();
 
   if (open) renderEditorTabs();
 }
@@ -2703,11 +2865,29 @@ function pedirNombre(actual, { titulo = 'Renombrar conversación', boton = 'Guar
   });
 }
 
-/** Renombra la conversación activa. */
-async function renameConversation() {
+/** Copia texto al portapapeles (menú de conversación, 2.43.1). */
+async function copiarAlPortapapeles(texto) {
+  if (!texto) return;
+  try {
+    await navigator.clipboard.writeText(String(texto));
+    addNotice('Copiado al portapapeles.', 'info');
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = String(texto);
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand?.('copy');
+    area.remove();
+    if (ok) addNotice('Copiado al portapapeles.', 'info');
+  }
+}
+
+/** Renombra la conversación indicada (por defecto, la activa). */
+async function renameConversation(id = ui.activeConversation) {
   // El id se captura antes del modal: mientras está abierto la conversación
   // activa puede cambiar y el rename debe aplicarse a la original.
-  const id = ui.activeConversation;
   if (!id) return;
 
   const session = ui.sessions.find((item) => item.id === id);
@@ -2721,19 +2901,19 @@ async function renameConversation() {
 }
 
 /** Archiva (quita de la lista) la conversación activa. */
-async function archiveConversation() {
-  if (!ui.activeConversation) return;
+async function archiveConversation(id = ui.activeConversation) {
+  if (!id) return;
 
-  await window.api.deleteSession(ui.activeConversation);
-  newConversation();
+  await window.api.deleteSession(id);
+  if (id === ui.activeConversation) newConversation();
   await refreshConversations();
 }
 
-/** Exporta la conversación activa a Markdown. */
-async function exportConversation() {
-  if (!ui.activeConversation) return;
+/** Exporta la conversación indicada (por defecto, la activa) a Markdown. */
+async function exportConversation(id = ui.activeConversation) {
+  if (!id) return;
 
-  const result = await window.api.exportSession(ui.activeConversation);
+  const result = await window.api.exportSession(id);
   if (result?.ok) {
     // La trayectoria viaja al lado cuando la hay: el receptor ve qué tocó cada paso.
     addNotice(
@@ -2754,13 +2934,19 @@ function renderPaneTitle() {
   el.textContent = session?.title ?? 'Nueva conversación';
 }
 
-/** Presets de permisos, los mismos que ofrece Ajustes. */
-const PRESETS = ['Request Review', 'Default', 'Auto (Preview)', 'Turbo'];
+/** Nombres visibles 2.43.1 de los presets del motor. */
+const NOMBRE_PRESET = {
+  'Request Review': 'Request review',
+  Default: 'Request review',
+  'Auto (Preview)': 'Automatic',
+  Turbo: 'Turbo',
+};
 
 /** Pinta el nombre del preset en la píldora del composer. */
 function renderPresetLabel() {
   const label = document.getElementById('preset-label');
-  if (label) label.textContent = ui.prefs.permissionPreset ?? 'Turbo';
+  const preset = ui.prefs.permissionPreset ?? 'Turbo';
+  if (label) label.textContent = NOMBRE_PRESET[preset] ?? preset;
 }
 
 /** Cambia el preset de permisos y lo persiste. */
@@ -7671,6 +7857,7 @@ async function abrirPanelLateral(vista) {
   panel.hidden = false;
   document.querySelector('.body')?.classList.add('is-terminal-open');
   $('toggle-terminal')?.setAttribute('aria-pressed', 'true');
+  syncMaximizePaneBtn();
 
   seleccionarVistaAux(vista ?? 'launcher');
 
@@ -7700,8 +7887,9 @@ async function abrirPanelLateral(vista) {
 function cerrarPanelLateral() {
   if (!els.auxPanel) return;
   els.auxPanel.hidden = true;
-  document.querySelector('.body')?.classList.remove('is-terminal-open');
+  document.querySelector('.body')?.classList.remove('is-terminal-open', 'is-aux-maximized');
   $('toggle-terminal')?.setAttribute('aria-pressed', 'false');
+  syncMaximizePaneBtn();
 }
 
 /** Muestra u oculta la terminal. */
@@ -8360,11 +8548,8 @@ async function boot() {
   els.btnGoBack?.addEventListener('click', () => window.history.back());
   els.btnGoForward?.addEventListener('click', () => window.history.forward());
   els.btnDisplayOptions?.addEventListener('click', (event) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    openContextMenu(rect.left, rect.bottom + 4, [
-      { label: 'Mostrar todos los proyectos', onClick: () => {} },
-      { label: 'Ocultar archivados', onClick: () => {} },
-    ]);
+    event.stopPropagation();
+    abrirOpcionesBarraLateral(event.currentTarget);
   });
   els.btnOpenWorkspace.addEventListener('click', changeWorkspace);
   els.btnToggleTop?.addEventListener('click', toggleSidebar);
@@ -8393,6 +8578,14 @@ async function boot() {
     });
   }
 
+  for (const row of document.querySelectorAll('[data-submenu]')) {
+    row.addEventListener('mouseenter', () => openSubmenu(row));
+    row.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openSubmenu(row);
+    });
+  }
+
   for (const item of document.querySelectorAll('[data-action]')) {
     item.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -8410,7 +8603,8 @@ async function boot() {
     if (
       !event.target.closest?.('.composer-menu') &&
       !event.target.closest?.('#btn-location') &&
-      !event.target.closest?.('#btn-branch')
+      !event.target.closest?.('#btn-branch') &&
+      !event.target.closest?.('#btn-turbo')
     ) {
       cerrarMenuComposer();
     }
@@ -8523,7 +8717,7 @@ async function boot() {
 
   document.getElementById('btn-branch')?.addEventListener('click', (event) => {
     event.stopPropagation();
-    abrirMenuComposer('rama', event.currentTarget);
+    abrirMenuComposer('entorno', event.currentTarget);
   });
 
   els.btnProjectSelector?.addEventListener('click', (event) => {
@@ -8611,21 +8805,10 @@ async function boot() {
     ]);
   });
 
-  // Preset de permisos: cambia de verdad lo que el agente puede hacer sin preguntar.
+  // Preset de permisos local (2.43.1): menú con título y tres opciones descritas.
   document.getElementById('btn-turbo').addEventListener('click', (event) => {
     event.stopPropagation();
-    const rect = event.currentTarget.getBoundingClientRect();
-    const actual = ui.prefs.permissionPreset ?? 'Turbo';
-
-    openContextMenu(
-      rect.left,
-      rect.top - 8,
-      PRESETS.map((preset) => ({
-        label: preset,
-        selected: preset === actual,
-        onClick: () => setPermissionPreset(preset),
-      })),
-    );
+    abrirMenuPermisos(event.currentTarget);
   });
 
   // Adjuntar contexto: fichero del disco, mención o imagen.
@@ -8724,15 +8907,20 @@ async function boot() {
   const auxClose = $('aux-close');
   if (auxClose) auxClose.addEventListener('click', cerrarPanelLateral);
 
+  const alternarMaximizado = () => {
+    const cuerpo = document.querySelector('.body');
+    cuerpo?.classList.toggle('is-aux-maximized');
+    syncMaximizePaneBtn();
+    // Al cambiar el ancho hay que reajustar la terminal visible.
+    if (terminalActiva) setTimeout(() => ajustarTerminal(terminalActiva), 300);
+  };
+
   const auxMaximize = $('aux-maximize');
-  if (auxMaximize) {
-    auxMaximize.addEventListener('click', () => {
-      const cuerpo = document.querySelector('.body');
-      cuerpo?.classList.toggle('is-aux-maximized');
-      // Al cambiar el ancho hay que reajustar la terminal visible.
-      if (terminalActiva) setTimeout(() => ajustarTerminal(terminalActiva), 300);
-    });
-  }
+  if (auxMaximize) auxMaximize.addEventListener('click', alternarMaximizado);
+
+  // Botón «Maximizar panel» de la cabecera (2.43.1), visible con panel abierto.
+  $('btn-maximize-pane')?.addEventListener('click', alternarMaximizado);
+  syncMaximizePaneBtn();
 
   for (const item of document.querySelectorAll('.aux__item')) {
     item.addEventListener('click', () => {

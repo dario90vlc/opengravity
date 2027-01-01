@@ -489,3 +489,69 @@ necesidad real; remedir la UI y el empaquetado.
   `%TEMP%\agy243\informe-motor-243.md` (escaneo del binario) y
   `%TEMP%\agy243\informe-ui-243.md` (medición CDP, con JSON y capturas). El
   asar 2.36 en `%TEMP%\agy-236` ya no existe.
+
+
+---
+
+## 7. Fase 1 implementada (2027-01-01, parcial)
+
+Aplicado y medido en vivo con CDP (Opengravity 0.3.1 + cambios, ventana
+1440×900):
+
+- **Cabecera 46 px** (`.titlebar`; `titleBarOverlay` 46). Sustituye la barra de
+  cuatro menús de 2.36 por el **menú de aplicación compacto**: disparador
+  `app-logo-menu-trigger` 42×28 (logo 22, chevron 14) en x=12, con submenús
+  **Archivo** (Nueva conversación `Ctrl+N`, Crear proyecto, Abrir paleta de
+  comandos `Ctrl+Mayús+P`; panel 281 px) y **Zoom** (Ampliar/Reducir/Restablecer;
+  160 px), más versión y Buscar actualizaciones.
+- **Menú de app**: 167×121, radio 12, filas de 27 px (2.43: 161,7×122,7,
+  filas 26,6). Nace a 42 px del borde superior.
+- **Maximizar panel** (`btn-maximize-pane`): botón nuevo en la barra del panel;
+  visible solo con un panel lateral abierto; alterna `is-aux-maximized` y se
+  sincroniza al cerrar el panel.
+- **Entorno en el composer**: la pastilla de rama pasa a
+  `environment-selector-trigger` («Copia local», 115,4×28; 2.43: 110,4×28) con
+  el menú de 320×101,1: **Copia local** / **Nuevo árbol de trabajo** y la nota
+  «Los árboles de trabajo están disponibles para repositorios de Git» (2.43:
+  320×100,1). La rama ya no se pinta en el composer.
+- **Permisos locales**: `btn-turbo` abre el menú de 588×175,7 (2.43: 588,3×172,7)
+  con la cabecera «Permisos locales» y las tres filas descritas
+  (`permissions-preset-option-default/auto/turbo`): Solicitar revisión /
+  Automático / Turbo; la opción activa lleva la etiqueta «De los ajustes».
+  El motor conserva sus valores (`Request Review`, `Auto (Preview)`, `Turbo`).
+- **Ajustes**: buscador «Buscar ajustes» (206×30) que filtra la navegación;
+  barra lateral de 224 px; modal `min(812.8px, 80vh)`; grupos Preferencias /
+  Agente / Sistema / Proyectos / Fuera de proyecto; nueva sección **Permisos**
+  (Este ordenador + Permisos de herramientas 8 + Reglas de acceso a la red; los
+  subpaneles pasan a colgar de ella) y el bloque de permisos sale de General.
+- **Menú de conversación** (kebab): Abrir, Renombrar, Copiar nombre, Copiar ID,
+  Exportar como Markdown, Borrar.
+- **Personalizar barra lateral** (`btn-display-options`): Agrupar por
+  Proyecto/Ninguno y Ordenar por Última actualización/Más antiguas primero;
+  persiste en `sidebarGroupBy` / `sidebarSort` y re-renderiza la lista.
+
+Sin medir en vivo (requieren más datos o backend): variante de saludo A/B,
+modelo Helium, etiqueta de cuenta, Voz, Uso/planes, Marketplace/Complementos,
+estado con conversación abierta, ventana 1440×900 contra 2.43.1 (las medidas
+del laboratorio 2.43.1 son a 1920×1016).
+
+Pendiente de la Fase 1:
+
+- Menú «Más acciones» con el submenú Complementos (Plugin instalado) en la
+  cabecera del panel.
+- Mover a la cabecera el conmutador de barra lateral, atrás/adelante y buscador
+  (2.43 los tiene en la cabecera del panel, no en la barra lateral), y controles
+  de ventana propios.
+- Página de **Combinaciones de teclas** con la lista completa de 2.43
+  (`Ctrl+K`, `Ctrl+P`, `Ctrl+T/W`, `Ctrl+,`, `Ctrl+B`……).
+- Ajustes → **Navegador** con «Abrir enlaces en / Ubicación de descargas /
+  Datos de navegación / Reglas de actuación» y **Entornos** con Control remoto /
+  Secretos de red / Variables de entorno / WSL.
+- En la barra lateral: secciones Sin leer / Inactivo y contadores; el menú de
+  creación de proyecto «Nuevo proyecto / Host SSH…»; el panel lateral con
+  tarjetas «Abrir archivo / Terminal / Navegador / Complementos» ya existe pero
+  falta el buscador «Buscar o introducir una URL» de la cabecera y la vista
+  maximizar.
+- Presets Turbo Default / Automático con semántica real en el motor (lo que
+  sigue pendiente de 2.36): hoy `Auto (Preview)` y `Turbo` no preguntan.
+- Fase 2+ (herramientas, hooks, orquestación) sin empezar.

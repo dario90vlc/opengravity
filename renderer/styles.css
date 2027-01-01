@@ -406,7 +406,8 @@ select:focus-visible {
   --radius-xl: 0.75rem;
 
   --sidebar-width: 256px;
-  --titlebar-height: 30px;
+  /* Medido en 2.43.1: cabecera de 46 px (contenido de 42 desde y=4) */
+  --titlebar-height: 46px;
 
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -608,17 +609,62 @@ button {
    Barra de título
    ========================================================================== */
 
-/* Medido en 2.36: 30px de alto, gap 2px, padding 0 6px 0 11px, sin borde inferior */
+/* Medido en 2.43.1: 46 px de alto, menú de app compacto a 12 px del borde */
 .titlebar {
   display: flex;
   align-items: center;
   gap: 2px;
   height: var(--titlebar-height);
-  padding: 0 6px 0 11px;
+  padding: 0 8px 0 12px;
   flex-shrink: 0;
   background-color: var(--sidebar);
   -webkit-app-region: drag;
   user-select: none;
+}
+
+/* Disparador del menú de la aplicación: 42×28, radio 8, logo 22 y chevron 14 */
+.titlebar__appmenu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  height: 28px;
+  padding: 0 2px 0 4px;
+  border-radius: 8px;
+  -webkit-app-region: no-drag;
+  color: var(--foreground);
+  transition: background-color 150ms ease-out;
+}
+
+.titlebar__appmenu-trigger:hover,
+.titlebar__appmenu-trigger.is-open {
+  background-color: var(--secondary);
+}
+
+.titlebar__applogo {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.titlebar__applogo .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.titlebar__appchevron {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+
+.titlebar__appchevron .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .titlebar__cluster {
@@ -4497,6 +4543,33 @@ button {
   background-color: var(--border);
 }
 
+/* 2.43.1: menú de entorno (nota de Git) y de permisos locales (etiqueta). */
+.composer-menu__note {
+  padding: 4px 8px 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.composer-menu--entorno {
+  gap: 1px;
+}
+
+.composer-menu--permisos {
+  gap: 1px;
+}
+
+.composer-menu__tag {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background-color: var(--secondary);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
 /* La fila de proyecto solo aparece en el estado vacío */
 .content__main:not(.is-empty) .composer__project-row {
   display: none;
@@ -4787,9 +4860,9 @@ button {
 .settings {
   position: relative;
   display: flex;
-  /* Medido en su DOM: 1024 x 80vh */
+  /* Medido en 2.43.1: 1024 x 812.8 (80vh de 1016) */
   width: min(1024px, calc(100vw - 80px));
-  height: min(720px, 80vh);
+  height: min(812.8px, 80vh);
   /* Medido: su modal pinta rgb(7,7,9), el fondo base, no la tarjeta. */
   background-color: var(--background);
   border: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent);
@@ -4802,10 +4875,10 @@ button {
 .settings__nav {
 …
   flex-shrink: 0;
-  width: 200px;
+  width: 224px;
   display: flex;
   flex-direction: column;
-  /* Medido 2.31: py-3; los elementos llevan mx-2 (8 px) y la cabecera px-4. */
+  /* Medido en 2.43.1: barra lateral de Ajustes de 224 px. */
   padding: 12px 0;
   background-color: var(--sidebar);
 }
@@ -4817,6 +4890,53 @@ button {
   line-height: 16px;
   font-weight: 500;
   color: var(--muted-foreground);
+}
+
+/* 2.43.1: buscador de ajustes (206×30, radio 8) en la cabecera de la navegación. */
+.settings__search {
+  position: relative;
+  margin: 4px 9px 6px;
+  flex-shrink: 0;
+}
+
+.settings__search-icon {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+.settings__search-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.settings__search-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px 0 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: var(--secondary);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18.57px;
+  outline: none;
+}
+
+.settings__search-input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.settings__search-input:focus {
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
 }
 
 .settings__nav-list {
@@ -5305,6 +5425,98 @@ button {
   -webkit-app-region: no-drag;
 }
 
+/*
+ * Menú de la aplicación (2.43.1): popover de 161.7×122.7, radio 12, padding 4,
+ * gap 1, filas de 26.6 con 13/18.57 w350; los submenús (Archivo, Zoom) nacen a
+ * su derecha a la misma altura. Doble clase: la base .menu__panel va después y
+ * si no, pisaría estos valores.
+ */
+.menu__panel.appmenu__panel {
+  min-width: 162px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: var(--card);
+  box-shadow:
+    rgba(255, 255, 255, 0.12) 0 1px 0 inset,
+    rgba(0, 0, 0, 0.376) 0 20px 44px -12px;
+}
+
+.appmenu__panel .menu__item {
+  height: 27px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 18.57px;
+  font-weight: 350;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.appmenu__panel .menu__shortcut {
+  margin-left: auto;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 350;
+  opacity: 0.5;
+}
+
+.appmenu__submenu {
+  position: relative;
+}
+
+.appmenu__chevron {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+
+.appmenu__chevron .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.menu__subpanel {
+  position: absolute;
+  left: calc(100% + 2px);
+  top: 0;
+  min-width: 281px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: var(--card);
+  box-shadow:
+    rgba(255, 255, 255, 0.12) 0 1px 0 inset,
+    rgba(0, 0, 0, 0.376) 0 20px 44px -12px;
+  z-index: 8001;
+}
+
+.menu__subpanel[data-subpanel='zoom'] {
+  min-width: 160px;
+}
+
+.menu__subpanel[hidden] {
+  display: none;
+}
+
+.menu__subpanel .menu__item {
+  height: 27px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 18.57px;
+  font-weight: 350;
+}
+
 /* Medido en 2.36: ancho 225, top +4, padding 4px 0, radio 4, z-index 8000 */
 .menu__panel {
   position: absolute;
@@ -5315,6 +5527,7 @@ button {
   background-color: var(--card);
   border: 1px solid var(--card-border);
   border-radius: 4px;
+  /* (los estilos de 2.43 para el menú de app están en .appmenu__panel) */
   box-shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px,
     rgba(0, 0, 0, 0.1) 0 4px 6px -4px;

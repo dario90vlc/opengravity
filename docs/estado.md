@@ -1,5 +1,14 @@
 # ¿Está lista para entregar?
 
+**Actualización 2027-01-01 (Antigravity 2.43.1).** Análisis nuevo en
+`docs/analysis/antigravity-2.43.md`. Fase 1 aplicada en parte: cabecera de
+46 px con menú de aplicación compacto, Maximizar panel, entornos y permisos
+locales en el composer, buscador y secciones nuevas en Ajustes (Permisos),
+menú de conversación ampliado y Personalizar barra lateral con agrupación y
+orden reales. Falta de la Fase 1: menú Más acciones, cabecera con controles
+laterales y controles de ventana propios, página completa de atajos,
+Ajustes de Navegador/Entornos y semántica real de los presets Auto/Turbo.
+
 **No al 100 %: es todo lo que se puede demostrar en esta máquina.**
 Todo lo que estaba abierto tiene prueba: acceso a ficheros confinado, paridad
 visual medida contra el original, historial de git limpio, un encargo completo

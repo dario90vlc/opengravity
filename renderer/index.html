@@ -18,42 +18,47 @@
       <!-- ================= Barra de título ================= -->
       <header class="titlebar">
         <nav class="titlebar__menu" id="menubar">
-          <div class="menu">
-            <button class="titlebar__menuitem" data-menu="app">Opengravity</button>
-            <div class="menu__panel" data-panel="app" hidden>
+          <div class="menu appmenu">
+            <button
+              class="titlebar__appmenu-trigger"
+              id="app-logo-menu-trigger"
+              data-menu="app"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-label="Application menu"
+            >
+              <span class="titlebar__applogo" data-icon="appMark"></span>
+              <span class="titlebar__appchevron" data-icon="chevronDown"></span>
+            </button>
+            <div class="menu__panel appmenu__panel" data-panel="app" role="menu" hidden>
+              <div class="appmenu__submenu">
+                <button class="menu__item appmenu__item" data-submenu="file" aria-haspopup="menu" aria-expanded="false">
+                  <span>File</span>
+                  <span class="appmenu__chevron" data-icon="chevron"></span>
+                </button>
+                <div class="menu__subpanel" data-subpanel="file" role="menu" hidden>
+                  <button class="menu__item" data-action="new-conversation">
+                    New Conversation<span class="menu__shortcut">Ctrl+N</span>
+                  </button>
+                  <button class="menu__item" data-action="create-project">Create Project</button>
+                  <button class="menu__item" data-action="command-palette">
+                    Open Command Palette<span class="menu__shortcut">Ctrl+Shift+P</span>
+                  </button>
+                </div>
+              </div>
+              <div class="appmenu__submenu">
+                <button class="menu__item appmenu__item" data-submenu="zoom" aria-haspopup="menu" aria-expanded="false">
+                  <span>Zoom</span>
+                  <span class="appmenu__chevron" data-icon="chevron"></span>
+                </button>
+                <div class="menu__subpanel" data-subpanel="zoom" role="menu" hidden>
+                  <button class="menu__item" data-action="zoom-in">Zoom In</button>
+                  <button class="menu__item" data-action="zoom-out">Zoom Out</button>
+                  <button class="menu__item" data-action="zoom-reset">Reset Zoom</button>
+                </div>
+              </div>
               <div class="menu__item menu__item--info" id="menu-version">Version 0.3.1</div>
               <button class="menu__item" data-action="check-updates">Check for Updates</button>
-            </div>
-          </div>
-
-          <div class="menu">
-            <button class="titlebar__menuitem" data-menu="workspace">Workspace</button>
-            <div class="menu__panel" data-panel="workspace" hidden>
-              <button class="menu__item" data-action="new-conversation">
-                New Conversation<span class="menu__shortcut">Ctrl+N</span>
-              </button>
-              <button class="menu__item" data-action="create-project">Create Project</button>
-              <button class="menu__item" data-action="command-palette">
-                Command Palette<span class="menu__shortcut">Ctrl+Shift+P</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="menu">
-            <button class="titlebar__menuitem" data-menu="view">View</button>
-            <div class="menu__panel" data-panel="view" hidden>
-              <button class="menu__item" data-action="zoom-in">Zoom In</button>
-              <button class="menu__item" data-action="zoom-out">Zoom Out</button>
-              <button class="menu__item" data-action="zoom-reset">Reset Zoom</button>
-            </div>
-          </div>
-
-          <div class="menu">
-            <button class="titlebar__menuitem" data-menu="window">Window</button>
-            <div class="menu__panel" data-panel="window" hidden>
-              <button class="menu__item" data-action="minimize">Minimize</button>
-              <button class="menu__item" data-action="toggle-maximize">Maximize</button>
-              <button class="menu__item" data-action="close">Close</button>
             </div>
           </div>
         </nav>
@@ -213,6 +218,14 @@
                   aria-label="More actions"
                 >
                   <span data-icon="more"></span>
+                </button>
+                <button
+                  class="pane-titlebar__btn"
+                  id="btn-maximize-pane"
+                  aria-label="Maximize Panel"
+                  hidden
+                >
+                  <span data-icon="maximize"></span>
                 </button>
                 <button
                   class="pane-titlebar__btn"
@@ -456,9 +469,9 @@
                       <span id="project-inline-label">No Project</span>
                       <span class="pill__chevron" data-icon="chevronDown"></span>
                     </button>
-                    <button type="button" class="pill pill--context pill--branch" id="btn-branch" data-testid="branch-pill-trigger" aria-label="Branch, current: main" aria-haspopup="menu" aria-expanded="false" hidden>
+                    <button type="button" class="pill pill--context pill--branch" id="btn-branch" data-testid="environment-selector-trigger" aria-label="Select environment" aria-haspopup="dialog" aria-expanded="false">
                       <span data-icon="branch"></span>
-                      <span id="branch-label">main</span>
+                      <span id="branch-label">Local copy</span>
                       <span class="pill__chevron" data-icon="chevronDown"></span>
                     </button>
                   </div>
@@ -498,7 +511,7 @@
                     <span>Think</span>
                   </button>
                   <div class="composer__spacer"></div>
-                  <button type="button" class="pill" id="btn-turbo" aria-haspopup="menu">
+                  <button type="button" class="pill" id="btn-turbo" aria-haspopup="menu" aria-expanded="false" aria-label="Permission preset selector">
                     <span class="pill__icon" data-icon="shield"></span>
                     <span id="preset-label">Turbo</span>
                     <span class="pill__chevron" data-icon="chevronDown"></span>
@@ -846,14 +859,28 @@
       <div class="settings" role="dialog" aria-modal="true" aria-label="Ajustes">
         <nav class="settings__nav">
           <div class="settings__nav-header">Settings</div>
+          <div class="settings__search">
+            <span class="settings__search-icon" data-icon="search"></span>
+            <input
+              class="settings__search-input"
+              id="settings-search-input"
+              type="search"
+              placeholder="Search settings"
+              autocomplete="off"
+            />
+          </div>
           <div class="settings__nav-list" id="settings-nav">
+            <div class="settings__nav-group">Preferences</div>
             <button class="settings__nav-item is-active" data-section="general">General</button>
-            <button class="settings__nav-item" data-section="application">Application</button>
             <button class="settings__nav-item" data-section="appearance">Appearance</button>
             <button class="settings__nav-item" data-section="shortcuts">Shortcuts</button>
             <button class="settings__nav-item" data-section="notifications">Notifications</button>
+            <div class="settings__nav-group">Agent</div>
             <button class="settings__nav-item" data-section="models">Models</button>
+            <button class="settings__nav-item" data-section="permissions">Permissions</button>
             <button class="settings__nav-item" data-section="browser">Browser</button>
+            <div class="settings__nav-group">System</div>
+            <button class="settings__nav-item" data-section="application">Application</button>
             <div class="settings__nav-group">Projects</div>
             <div class="settings__projects" id="settings-projects"></div>
             <button class="settings__nav-more" id="settings-projects-more" type="button" hidden>Show All</button>
