@@ -3885,6 +3885,43 @@ function addSystemNote(texto) {
   scrollToBottom();
 }
 
+/** Pinta la lista de tareas del turno sobre el composer. */
+function renderTaskSteps() {
+  const host = document.getElementById('task-steps');
+  if (!host) return;
+  const pasos = Array.isArray(ui.taskSteps) ? ui.taskSteps : [];
+  const foco = ui.taskFocus ?? '';
+  if (pasos.length === 0 && !foco) {
+    host.hidden = true;
+    host.replaceChildren();
+    return;
+  }
+  host.hidden = false;
+  host.replaceChildren();
+  const hechos = pasos.filter((p) => p.status === 'completed').length;
+  const cabecera = document.createElement('div');
+  cabecera.className = 'task-steps__head';
+  cabecera.textContent = foco ? `${foco} (${hechos}/${pasos.length})` : `Tareas (${hechos}/${pasos.length})`;
+  host.append(cabecera);
+  if (pasos.length === 0) return;
+  const lista = document.createElement('ul');
+  lista.className = 'task-steps__list';
+  for (const paso of pasos) {
+    const item = document.createElement('li');
+    item.className = `task-steps__item is-${paso.status ?? 'pending'}`;
+    item.textContent = paso.step ?? '';
+    lista.append(item);
+  }
+  host.append(lista);
+}
+
+/** Vacía la lista de tareas (nueva conversación). */
+function limpiarTaskSteps() {
+  ui.taskSteps = [];
+  ui.taskFocus = '';
+  renderTaskSteps();
+}
+
 function handleChatEvent(event) {
   // Los eventos de un subagente de otra conversación ya no pertenecen al hilo
   // visible; se descartan en vez de mezclarse con la sesión actual. Con una
@@ -4148,6 +4185,19 @@ function handleChatEvent(event) {
 
     case 'plan_handoff': {
       ui.planEjecutando = event.fase === 'ejecutando';
+      break;
+    }
+
+    // 2.43.1: checklist viva del turno (herramientas update_steps/update_focus).
+    case 'task_steps': {
+      ui.taskSteps = Array.isArray(event.steps) ? event.steps : [];
+      renderTaskSteps();
+      break;
+    }
+
+    case 'task_focus': {
+      ui.taskFocus = String(event.focus ?? '');
+      renderTaskSteps();
       break;
     }
 
@@ -4701,6 +4751,7 @@ async function openConversation(id) {
 }
 
 async function newConversation() {
+  limpiarTaskSteps();
   // Antes solo se limpiaba la UI: el motor seguía con `state.sessionId` y el
   // mensaje nuevo se añadía a la conversación anterior. Hay que resetearlo.
   if (ui.loadingConversation) {

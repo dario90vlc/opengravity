@@ -38,6 +38,9 @@ All notable changes to Opengravity are documented here.
   the Shortcuts page lists them.
 - Sidebar section counters and a collapsible **Inactive** section for
   conversations untouched for more than 7 days.
+- Agent tools `update_steps` and `update_focus` (Antigravity 2.43.1): publish
+  the turn checklist and current focus; the conversation shows a live task list
+  above the composer.
 
 ### Changed
 

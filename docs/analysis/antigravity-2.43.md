@@ -596,5 +596,32 @@ Pendiente de la Fase 1:
 - Controles de ventana: se mantienen los nativos del sistema
   (`titleBarOverlay`, 46 px); no se añadieron botones propios para no duplicar
   los del sistema ni perder el redimensionado nativo.
-- Fase 2+ (herramientas, hooks, orquestación, plataforma): sin empezar; ver §5
-  para el alcance.
+- Fase 2 parcial: `update_steps` / `update_focus` implementados (checklist del
+  turno visible sobre el composer, `#task-steps`, 760×106 medido con CDP; se
+  limpia al abrir conversación nueva). Ver §8.
+- Fase 2+ restante (hooks de ciclo de vida, herramientas de plan/estado
+  restantes, orquestación, plataforma): ver §5.
+
+
+---
+
+## 8. Fase 2 — primer bloque (2027-01-01)
+
+- **`update_steps`** (`tools-extra.cjs`): publica/actualiza la checklist del
+  turno; estados `pending` / `in_progress` / `completed` / `skipped` (cualquier
+  otro cae a `pending`), máximo 40 pasos de 200 caracteres. Devuelve
+  «Tareas actualizadas (hechas/total)».
+- **`update_focus`**: declara en una frase el foco actual; se muestra en la
+  cabecera de la checklist.
+- **Cableado**: ambas se registran en los dos catálogos de herramientas del
+  proceso principal y emiten `chat:event` `task_steps` / `task_focus`; el
+  renderer pinta `#task-steps` (cabecera «foco (hechas/total)», filas con
+  estado; completadas tachadas, en curso en negrita) y lo limpia al crear una
+  conversación nueva. Medido con CDP: 760×106, tres filas con clase
+  `is-completed` / `is-in_progress` / `is-pending`; tras `limpiarTaskSteps()`
+  queda oculto.
+- Pruebas: `test/tareas-herramientas.test.mjs` (3).
+
+Pendiente de Fase 2: hooks de ciclo de vida estilo Claude
+(STOP/PRE_INVOCATION/POST_INVOCATION), herramientas `task_boundary` /
+`workspace_api` / `skill_search`, MCP Apps, webview_browser y URL artifacts.

@@ -2092,6 +2092,79 @@ function makeCommandStatusTool() {
   };
 }
 
+/** Herramienta 2.43.1: lista de tareas del turno (checklist visible en la conversación). */
+function makeUpdateStepsTool(onChange) {
+  return {
+    name: 'update_steps',
+    description:
+      'Publica o actualiza la lista de tareas visibles del turno (checklist). ' +
+      'Cada tarea lleva step (texto) y status: pending, in_progress, completed o skipped. ' +
+      'Llámala al empezar una tarea con varios pasos y cada vez que cambie el estado.',
+    parameters: {
+      type: 'object',
+      properties: {
+        steps: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              step: { type: 'string', description: 'Texto de la tarea.' },
+              status: {
+                type: 'string',
+                enum: ['pending', 'in_progress', 'completed', 'skipped'],
+                description: 'Estado de la tarea.',
+              },
+            },
+            required: ['step'],
+          },
+        },
+      },
+      required: ['steps'],
+    },
+    async execute(args, ctx) {
+      const crudos = Array.isArray(args?.steps) ? args.steps : [];
+      const estados = new Set(['pending', 'in_progress', 'completed', 'skipped']);
+      const pasos = crudos.slice(0, 40).map((s, i) => ({
+        step: String(s?.step ?? s?.title ?? s ?? `Paso ${i + 1}`).slice(0, 200),
+        status: estados.has(String(s?.status)) ? String(s.status) : 'pending',
+      }));
+      try {
+        onChange?.(pasos, ctx);
+      } catch {
+        // sin ventana: el resultado textual basta
+      }
+      const hechos = pasos.filter((p) => p.status === 'completed').length;
+      return { content: `Tareas actualizadas (${hechos}/${pasos.length} completadas).` };
+    },
+  };
+}
+
+/** Herramienta 2.43.1: foco actual del agente (cabecera de la lista de tareas). */
+function makeUpdateFocusTool(onChange) {
+  return {
+    name: 'update_focus',
+    description:
+      'Declara en una frase la tarea en la que estás trabajando ahora; se muestra ' +
+      'en la cabecera de la lista de tareas del turno.',
+    parameters: {
+      type: 'object',
+      properties: {
+        focus: { type: 'string', description: 'Foco actual, en una frase corta.' },
+      },
+      required: ['focus'],
+    },
+    async execute(args, ctx) {
+      const foco = String(args?.focus ?? '').slice(0, 240);
+      try {
+        onChange?.(foco, ctx);
+      } catch {
+        // sin ventana: el resultado textual basta
+      }
+      return { content: `Foco: ${foco}` };
+    },
+  };
+}
+
 /** Herramienta: gestionar las tareas en segundo plano. */
 function makeManageTaskTool() {
   return {
@@ -2654,6 +2727,8 @@ module.exports = {
   matarTodasLasTareas,
   matarTarea,
   setAlTerminarTarea,
+  makeUpdateStepsTool,
+  makeUpdateFocusTool,
   makeCommandStatusTool,
   makeManageTaskTool,
   makeSearchWebTool,

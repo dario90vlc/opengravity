@@ -52,6 +52,8 @@ const {
   makeEditFileTool,
   makeMultiReplaceTool,
   makeRunCommandTool,
+  makeUpdateStepsTool,
+  makeUpdateFocusTool,
   makeCommandStatusTool,
   makeManageTaskTool,
   makeSearchWebTool,
@@ -4217,6 +4219,12 @@ ipcMain.handle('tools:list', async () => {
     makeEditNotebookTool(() => state.cwd),
     makeGenerateImageTool(() => state.cwd),
     ...(state.remote?.direct ? [makeRemoteCommandTool()] : [makeRunCommandTool(() => state.cwd, () => state.prefs)]),
+    makeUpdateStepsTool((steps, ctx) =>
+      mainWindow?.webContents.send('chat:event', { type: 'task_steps', steps, sessionId: ctx?.sessionId }),
+    ),
+    makeUpdateFocusTool((focus, ctx) =>
+      mainWindow?.webContents.send('chat:event', { type: 'task_focus', focus, sessionId: ctx?.sessionId }),
+    ),
     makeCommandStatusTool(),
     makeManageTaskTool(),
     makeSearchWebTool(() => state.prefs),
@@ -5514,6 +5522,12 @@ ipcMain.handle('chat:send', async (event, payload) => {
     makeEditNotebookTool(() => state.cwd),
     makeGenerateImageTool(() => state.cwd),
     ...(state.remote?.direct ? [makeRemoteCommandTool()] : [makeRunCommandTool(() => state.cwd, () => state.prefs)]),
+    makeUpdateStepsTool((steps, ctx) =>
+      mainWindow?.webContents.send('chat:event', { type: 'task_steps', steps, sessionId: ctx?.sessionId }),
+    ),
+    makeUpdateFocusTool((focus, ctx) =>
+      mainWindow?.webContents.send('chat:event', { type: 'task_focus', focus, sessionId: ctx?.sessionId }),
+    ),
     makeCommandStatusTool(),
     makeManageTaskTool(),
     makeSearchWebTool(() => state.prefs),
