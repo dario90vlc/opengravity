@@ -1,6 +1,14 @@
 # Publicar Opengravity 0.4.0
 
-Estado: commit de versión hecho; pendiente push, tag y release.
+Estado: **publicada** el 2027-01-01:
+<https://github.com/dario90vlc/opengravity/releases/tag/v0.4.0>
+
+Commit y tag: `b456616` (`v0.4.0`), empujados a `origin`; la release tiene los
+cinco assets de la tabla y sus `digest` de GitHub coinciden con los SHA-256
+locales (`Opengravity-Setup-0.4.0.exe` `3c68949e…`, `Opengravity-0.4.0.exe`
+`c7a2932a…`), y `sha512`/`size` de `latest.yml` coinciden con el Setup. La
+release `v0.4.1` y su tag se borraron: la 0.4.0 vigente sustituye a la 0.4.0
+original (`25aaaba`) y a la 0.4.1 (`f3d50e9`), que se pliegan en este commit.
 
 `0.4.0` es la puesta al día con Antigravity 2.43.1 sobre Electron 44.13.4 /
 Chromium 152, con toda la Fase 1–4 aplicada (ver `CHANGELOG.md`, sección 0.4.0).
@@ -32,14 +40,12 @@ Hechos:
    huellas, `latest.yml`), instalación en silencio en carpeta temporal, arranque
    con CDP, selector «No Project», terminal con hijo real, cierre sin huérfanos y
    desinstalación.
-4. Push de `main` y del tag `v0.4.0` a `origin` (tag forzado: la 0.4.0 anterior
-   queda sustituida; la release `v0.4.1` se borra).
-5. Release de GitHub `v0.4.0` (misma release, assets sustituidos) y borrado de
-   la release/tag `v0.4.1`.
-
-Pendiente:
-
-6. Comprobar tras subir: `sha512`/`size` de `latest.yml` contra el Setup y los
+4. Push de `main` (`b456616`) a `origin` y tag anotado `v0.4.0` forzado al
+   mismo commit; tag y release `v0.4.1` borrados (local y `origin`).
+5. Release de GitHub `v0.4.0` (id `506739744`): assets antiguos borrados,
+   subidos los cinco nuevos por `uploads.github.com`, cuerpo reescrito y
+   publicada.
+6. Comprobado tras subir: `sha512`/`size` de `latest.yml` contra el Setup y los
    `digest` de GitHub contra `SHA256SUMS.txt` y los SHA-256 locales.
 
 ## Avisos para la release
