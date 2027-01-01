@@ -534,6 +534,11 @@ Aplicado y medido en vivo con CDP (Opengravity 0.3.1 + cambios, ventana
   `Ctrl+Alt+,` (buscar en Ajustes), `Ctrl+/` (selector de modelos) y `Ctrl+;`
   (selector de proyectos); la página «Combinaciones de teclas» lista los
   atajos por secciones (Navegación / Conversación).
+- **Panel lateral**: buscador 543×32 con «Buscar o introducir una URL» y cuatro
+  tarjetas de 543×32: Abrir fichero / Terminal / Navegador / Complementos
+  (2.43: 571,8×32 con el panel de 590 px; la medida depende del ancho del panel).
+  «Más acciones» abre Complementos; la entrada de la barra lateral pasa a
+  llamarse Complementos (antes Personalizaciones).
 
 Sin medir en vivo (requieren más datos o backend): variante de saludo A/B,
 modelo Helium, etiqueta de cuenta, Voz, Uso/planes, Marketplace/Complementos,
@@ -542,8 +547,8 @@ del laboratorio 2.43.1 son a 1920×1016).
 
 Pendiente de la Fase 1:
 
-- Menú «Más acciones» con el submenú Complementos (Plugin instalado) en la
-  cabecera del panel.
+- Menú «Más acciones»: fila única Complementos (2.43 la abre como submenú con
+  los plugins instalados; no hay lista de plugins instalados que mostrar).
 - Mover a la cabecera el conmutador de barra lateral, atrás/adelante y buscador
   (2.43 los tiene en la cabecera del panel, no en la barra lateral), y controles
   de ventana propios.
@@ -554,10 +559,7 @@ Pendiente de la Fase 1:
   Datos de navegación / Reglas de actuación» y **Entornos** con Control remoto /
   Secretos de red / Variables de entorno / WSL.
 - En la barra lateral: secciones Sin leer / Inactivo y contadores; el menú de
-  creación de proyecto «Nuevo proyecto / Host SSH…»; el panel lateral con
-  tarjetas «Abrir archivo / Terminal / Navegador / Complementos» ya existe pero
-  falta el buscador «Buscar o introducir una URL» de la cabecera y la vista
-  maximizar.
+  creación de proyecto «Nuevo proyecto / Host SSH…».
 - Presets Turbo Default / Automático con semántica real en el motor (lo que
   sigue pendiente de 2.36): hoy `Auto (Preview)` y `Turbo` no preguntan.
 - Fase 2+ (herramientas, hooks, orquestación) sin empezar.

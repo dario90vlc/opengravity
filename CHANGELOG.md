@@ -22,6 +22,9 @@ All notable changes to Opengravity are documented here.
   (sidebar), `Ctrl+Shift+B` (side panel), `Ctrl+J` (terminal), `Ctrl+,`
   (settings), `Ctrl+Alt+,` (settings search), `Ctrl+/` (model selector) and
   `Ctrl+;` (project selector); the Shortcuts page lists them by section.
+- Side panel new-tab: search reads “Search or enter a URL” and the cards are
+  Open File / Terminal / Browser / Plugins; **More actions** opens Plugins, and
+  the sidebar entry is Plugins (Complementos in Spanish) as in 2.43.1.
 
 ### Changed
 

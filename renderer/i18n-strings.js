@@ -246,7 +246,7 @@ window.I18N_STRINGS = [
   { en: 'New Tab', es: 'Nueva pestaña' },
   { en: 'Split Editor', es: 'Dividir editor' },
   { en: 'Search for files, commands or tools', es: 'Buscar ficheros, comandos o herramientas' },
-  { en: 'Search or enter a URL', es: 'Busca o escribe una URL' },
+  { en: 'Search or enter a URL', es: 'Buscar o introducir una URL' },
   { en: 'New terminal', es: 'Nueva terminal' },
   { en: 'Back to list', es: 'Volver a la lista' },
   { en: 'Interrupt', es: 'Interrumpir' },
@@ -279,7 +279,7 @@ window.I18N_STRINGS = [
   // --- Overview: git, índice, terminal ---
   { en: 'Overview', es: 'Resumen' },
   { en: 'Customize Sections', es: 'Personalizar secciones' },
-  { en: 'Plugins', es: 'Plugins' },
+  { en: 'Plugins', es: 'Complementos' },
   { en: 'Source Control', es: 'Control de código fuente' },
   { en: 'Abort merge', es: 'Abortar fusión' },
   { en: 'Commit message', es: 'Mensaje de commit' },

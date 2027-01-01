@@ -2793,6 +2793,9 @@ async function runNewTabAction(action) {
     case 'browser':
       await window.api.openBrowser('https://duckduckgo.com');
       break;
+    case 'plugins':
+      window.SettingsUI.open('customizations');
+      break;
     default:
       break;
   }
@@ -8836,13 +8839,13 @@ async function boot() {
     card.addEventListener('click', () => runNewTabAction(card.dataset.newtab));
   }
 
+  // 2.43.1: «Más acciones» → Complementos (2.43 lo abre en un submenú con los
+  // plugins instalados; aquí abre la sección Complementos de Ajustes).
   document.getElementById('btn-more-actions')?.addEventListener('click', (event) => {
     event.stopPropagation();
     const rect = event.currentTarget.getBoundingClientRect();
     openContextMenu(rect.right - 180, rect.bottom + 4, [
-      { label: 'Renombrar conversación…', onClick: () => renameConversation() },
-      { label: 'Archivar conversación', onClick: () => archiveConversation() },
-      { label: 'Exportar como Markdown', onClick: () => exportConversation() },
+      { label: 'Plugins', onClick: () => window.SettingsUI.open('customizations') },
     ]);
   });
 
