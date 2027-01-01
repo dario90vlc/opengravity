@@ -765,6 +765,10 @@ Pendiente de la Fase 1:
     carpeta `og-nb-*` por `<temporal>` en las salidas guardadas de las celdas.
     Pruebas: `test/notebook.test.mjs` (38).
   - Etiqueta «Connection» traducida (`renderer/i18n-strings.js`).
+  - **Iconos válidos**: `terminal` y `addProject` tenían un `|` entre subrutas
+    (`Z|M`), origen de los 4 errores de consola `<path> attribute d`; se
+    sustituye por un espacio y `test/icons.test.mjs` valida todas las rutas con
+    un analizador de comandos SVG.
 
 Pendiente de Fase 3: verificar SSH contra un host real (no hay ninguno en esta
 máquina; el flujo sigue siendo el de §7/§9) y WSL en ejecución (bloqueado por

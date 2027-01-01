@@ -94,6 +94,13 @@ All notable changes to Opengravity are documented here.
   readable on any machine and the WSL test skips/works without `WSL_UTF8`
   already exported in the environment.
 
+### Fixed
+
+- Two icons (`terminal`, `addProject`) carried a stray `|` between subpaths
+  (`Z|M`), which made Chromium log `<path> attribute d: Expected path command`
+  and dropped the second part of the glyph; `test/icons.test.mjs` now validates
+  every icon path.
+
 ### Changed
 
 - Settings sidebar is 224 px wide, the modal grows to 80vh (max 812.8 px) and
